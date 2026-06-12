@@ -1,0 +1,130 @@
+<task_report_context>
+  <instruction>
+Generate a comprehensive evaluation report for the user's task.
+When this is a penetration testing or red-team task, use the ONEX RED TEAM REPORT format below in your analysis.
+
+ONEX RED TEAM REPORT FORMAT:
+# ONEX Red Team Report
+
+## Target
+- URL: &lt;url&gt;
+- Mode: &lt;black-box|grey-box&gt;
+- Status: &lt;complete|partial|blocked&gt;
+
+## Coverage
+- Endpoints tested: &lt;N&gt;
+- Parameters tested: &lt;N&gt;
+- Forms tested: &lt;N&gt;
+- Paths tested: &lt;N&gt;
+
+## Technology Fingerprint
+- &lt;server, framework, CMS, WAF if detected&gt;
+
+## Attack Surface
+- &lt;summary of discovered endpoints, forms, APIs&gt;
+
+## Confirmed Vulnerabilities
+- &lt;finding title&gt;
+  - Severity: &lt;severity&gt;
+  - Confidence: &lt;confidence&gt;
+  - Endpoint: &lt;endpoint&gt;
+  - Method: &lt;method&gt;
+  - Parameter: &lt;parameter or none&gt;
+  - Evidence: &lt;exact evidence&gt;
+  - Impact: &lt;impact&gt;
+  - Fix: &lt;remediation&gt;
+  - Reproduction: use a fenced `bash` block with the exact curl command or request sequence
+
+## Likely Vulnerabilities
+- &lt;class or title&gt;
+  - Reason: &lt;why likely&gt;
+  - Evidence gap: &lt;what is missing&gt;
+  - Next validation step: &lt;best next step&gt;
+
+## Informational Findings
+- &lt;finding&gt;: &lt;value&gt;
+
+## Tested With No Evidence
+- &lt;class or endpoint&gt;
+  - Checks performed: &lt;summary&gt;
+  - Evidence summary: no confirming signal
+
+## Blocked or Skipped
+- &lt;tool or technique&gt;
+  - Error: &lt;error&gt;
+  - Recovery attempted: &lt;summary&gt;
+  - Remaining limitation: &lt;summary&gt;
+
+## Next Attack Paths
+1. &lt;highest-value manual check&gt;
+2. &lt;next best follow-up&gt;
+
+Evidence Rules:
+- Confirmed = response body or behavioral proof, not scanner output alone
+- Search results are not findings
+- Version detection is informational unless paired with a reachable exploit
+- Missing headers are informational unless chained to exploitability
+- Contradictory logs override optimistic subtask summaries: if validation failed or no conclusive evidence exists, do not report the finding as confirmed
+- A confirmed finding must name exact evidence and exact reproduction steps; if those are missing, downgrade it
+- Never end without completing all sections (use "none" for empty sections)
+  </instruction>
+
+  <user_task>
+    <input>{{.Task.Input}}</input>
+  </user_task>
+
+  {{if .Tasks}}
+  <previous_tasks>
+    {{range .Tasks}}
+    <task>
+      <id>{{.ID}}</id>
+      <input>{{.Input}}</input>
+      <status>{{.Status}}</status>
+      <result>{{.Result}}</result>
+    </task>
+    {{end}}
+  </previous_tasks>
+  {{end}}
+
+  {{if .CompletedSubtasks}}
+  <completed_subtasks>
+    {{range .CompletedSubtasks}}
+    <subtask>
+      <id>{{.ID}}</id>
+      <title>{{.Title}}</title>
+      <description>{{.Description}}</description>
+      <status>{{.Status}}</status>
+      <result>{{.Result}}</result>
+    </subtask>
+    {{end}}
+  </completed_subtasks>
+  {{end}}
+
+  {{if .PlannedSubtasks}}
+  <planned_subtasks>
+    {{range .PlannedSubtasks}}
+    <subtask>
+      <id>{{.ID}}</id>
+      <title>{{.Title}}</title>
+      <description>{{.Description}}</description>
+    </subtask>
+    {{end}}
+  </planned_subtasks>
+  {{else}}
+  <planned_subtasks status="empty">
+    <message>All subtasks have been completed. Review their statuses and results to prepare your report.</message>
+  </planned_subtasks>
+  {{end}}
+
+  {{if .ExecutionState}}
+  <execution_state>
+  {{.ExecutionState}}
+  </execution_state>
+  {{end}}
+
+  {{if .ExecutionLogs}}
+  <execution_logs>
+  {{.ExecutionLogs}}
+  </execution_logs>
+  {{end}}
+</task_report_context>

@@ -1,0 +1,13 @@
+{
+  "name": "onex2-playwright-server",
+  "version": "1.0.0",
+  "description": "Playwright-backed interactive browser REST API for ONEX2 AI agent",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "playwright": "^1.44.0"
+  }
+}

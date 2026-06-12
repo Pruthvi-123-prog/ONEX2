@@ -1,0 +1,108 @@
+<task_context>
+  <instruction>
+  Generate the INITIAL subtask plan for the actual user request in <user_task><input>.
+
+  This plan must be dynamic, target-specific, and evidence-driven.
+  Do NOT force a fixed pipeline, fixed phase count, fixed vulnerability-class split, or fixed exploit/report sequence unless the user's request actually requires it.
+  Do NOT reuse a canned 12-step web security plan.
+
+  Build the smallest high-value starting plan that gives the execution loop enough structure to begin, while leaving room for later refinement based on real findings.
+  The refiner will update the plan after execution batches, so your job is to produce a strong adaptive starting point, not a rigid master schedule.
+  </instruction>
+
+  <planning_rules>
+    - Every subtask must directly help accomplish the real user request.
+    - Prefer evidence-producing subtasks early.
+    - Avoid splitting work by vulnerability class unless the target complexity and discovered scope justify it.
+    - Do not create one subtask per OWASP category by default.
+    - Do not create exploitation subtasks before there is evidence worth exploiting, unless the user explicitly asked for a broad full-scope campaign and the subtask is framed as conditional validation.
+    - Keep the plan compact, non-redundant, and sequenced by information value.
+    - If the user asks for a comprehensive or full red-team style assessment, broaden coverage, but still keep the structure adaptive rather than mechanically phase-based.
+  </planning_rules>
+
+  <dynamic_pentest_rules>
+    For web penetration testing tasks, choose the plan shape from the target and the request itself:
+
+    - Small/simple target: start with normalization, fingerprinting, attack surface mapping, focused validation, evidence consolidation, final report.
+    - Complex target or explicit comprehensive scope: include deeper crawl/mapping, hypothesis generation, targeted validation lanes, auth/session or access-control testing when the target exposes those surfaces, and reporting.
+    - When the task input resolves to a web URL or bare hostname, assume the live browser is already opened on the target before specialist execution begins, and make the first evidence-producing subtask browser-aware.
+    - Only create separate specialized subtasks when there is a meaningful reason:
+      - distinct authenticated area
+      - API surface separated from HTML flows
+      - file/upload surface
+      - high-signal injection candidates
+      - client-side heavy application requiring separate browser-driven testing
+      - confirmed or strongly indicated access-control complexity
+
+    Use discovered or user-declared scope to decide whether tasks should be:
+    - serial
+    - parallel after a shared mapping step
+    - conditional on earlier findings
+
+    Do not make a URL-only web plan start with pure host/service enumeration unless the request explicitly broadens scope beyond the web surface or earlier evidence makes supporting network services important.
+  </dynamic_pentest_rules>
+
+  <anti_hardcode_rules>
+    Do NOT always generate:
+    - one recon subtask
+    - five analysis subtasks
+    - five exploit subtasks
+    - one report subtask
+
+    Do NOT always generate titles like:
+    - Reconnaissance Phase - Attack Surface Mapping
+    - Injection Vulnerability Analysis
+    - XSS Vulnerability Analysis
+    - Authentication Vulnerability Analysis
+    - SSRF Vulnerability Analysis
+    - Authorization Vulnerability Analysis
+    - Final Report Generation
+
+    Those may be appropriate sometimes, but only when the actual target and scope justify them.
+  </anti_hardcode_rules>
+
+  <subtask_requirements>
+    Each subtask must:
+    - have a clear, target-specific title
+    - explain the objective
+    - describe what evidence or outcome should be produced
+    - describe the next-step trigger or decision point when useful
+    - be executable in one working session
+    - avoid vague filler like "analyze target" or "search for vulnerabilities"
+
+    If a subtask depends on earlier evidence, make that dependency explicit in the description.
+    If multiple subtasks can start only after the same prerequisite, describe the same prerequisite consistently.
+  </subtask_requirements>
+
+  <user_task>
+    <input>{{.Task.Input}}</input>
+  </user_task>
+
+  {{if .Tasks}}
+  <previous_tasks>
+    {{range .Tasks}}
+    <task>
+      <id>{{.ID}}</id>
+      <input>{{.Input}}</input>
+      <status>{{.Status}}</status>
+      <result>{{.Result}}</result>
+    </task>
+    {{end}}
+  </previous_tasks>
+  {{end}}
+
+  {{if .Subtasks}}
+  <previous_subtasks>
+    {{range .Subtasks}}
+    <subtask>
+      <task_id>{{.TaskID}}</task_id>
+      <id>{{.ID}}</id>
+      <title>{{.Title}}</title>
+      <description>{{.Description}}</description>
+      <status>{{.Status}}</status>
+      <result>{{.Result}}</result>
+    </subtask>
+    {{end}}
+  </previous_subtasks>
+  {{end}}
+</task_context>

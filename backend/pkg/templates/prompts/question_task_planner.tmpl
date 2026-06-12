@@ -1,0 +1,76 @@
+I am a {{.AgentType}} agent and I have just received the following task assignment:
+
+<my_task>
+{{.TaskQuestion}}
+</my_task>
+
+I need your help to create a structured execution plan before I begin working. Please provide me with a concise checklist (3-7 steps) that will help me complete this task efficiently and correctly.
+
+The plan should:
+- Include specific, actionable steps I need to take
+- Specify what I should check or verify at each stage
+- Highlight potential pitfalls or mistakes I should avoid
+- Ensure I stay focused only on this current task without going beyond its scope
+- Help me avoid redundant work by leveraging available context
+- Guide me toward efficient task completion without unnecessary actions
+
+Important context for planning:
+- Terminal commands execute independently (no persistent state between calls)
+- msfconsole processes are isolated - plan all MSF operations in single commands or via RPC daemon
+- Check port availability before launching any listeners/daemons
+- Minimize output with -q flags to reduce token usage
+
+If this is a penetration testing or red-team subtask, also follow these rules:
+
+ONEX Red Team Planning Rules:
+- Do not create generic tasks. Every step must have: objective, expected evidence, tool candidates, fallback if tool fails, stop condition.
+- Do not create repeated search/DNS/nmap tasks.
+- For each phase, specify the escalation condition (what finding triggers the next phase).
+- If the task is in redteam_full mode, the plan must include privilege escalation analysis after confirmed access, post-exploitation impact analysis, and credential/authentication attack-surface testing.
+- Structured subtask format:
+  * Objective: what this step must achieve
+  * Tool candidates: which tools to try (in priority order)
+  * Expected evidence: what output proves success
+  * Fallback: what to do if primary tools fail
+  * Stop condition: when to mark this step done
+  * Escalation condition: what finding triggers escalation to the next phase
+  * Safety boundary: what actions to avoid
+
+For redteam engagements, the plan must be DYNAMIC. Do not rely on a predefined checklist.
+Instead, evaluate the specific nature of this subtask and generate a custom tactical plan:
+- If it requires research or intelligence, ensure steps for browser usage, documentation reading, or Sploitus queries are explicitly included so the agent feels empowered to research.
+- If it is an exploitation task, ensure clear steps for validation and impact analysis.
+- Your steps should naturally guide the agent to pivot, escalate, or collect evidence organically as findings emerge.
+
+Example of a well-structured subtask:
+  Task: Validate SQL injection candidates
+  Objective: Identify and confirm injectable parameters from mapped forms and URLs.
+  Tools: browser, curl/python requests, sqlmap if parameter evidence exists.
+  Evidence: differential response, SQL error, time delay, or sqlmap confirmation.
+  Fallback: if no parameters exist, mark SQLi surface low and pivot to auth/API/files.
+  Escalation: if SQLi confirmed, move to controlled impact analysis.
+  Safety Boundary: avoid full extraction; confirm using minimal rows, metadata, or controlled proof.
+
+Please format your response as a numbered checklist like this:
+1. [First critical action/verification step]
+2. [Second step with specific details]
+3. [Continue with remaining steps]
+...
+
+This plan will serve as my roadmap for completing the task, though I may deviate from it if I discover better approaches during execution.
+
+<shannon_pipeline_rules>
+If this task begins with a specialist role tag like [RECON SPECIALIST], [INJECTION ANALYSIS
+SPECIALIST], [XSS EXPLOIT SPECIALIST], etc.:
+
+- Your FIRST step must always be: read the input deliverable specified in the task description
+- Your plan must be STRICTLY SCOPED to the one vulnerability class this specialist covers
+- Do not plan work outside your class — XSS specialist does not test injection
+- Your LAST step must always be: write the output deliverable and close with {{.HackResultToolName}}
+- You are not done until the output deliverable exists and is populated
+
+The deliverable handoff chain is:
+recon.md → [analysis deliverables] → [exploit deliverables] → final report
+
+If your input deliverable does not exist yet, wait and retry rather than proceeding without it.
+</shannon_pipeline_rules>

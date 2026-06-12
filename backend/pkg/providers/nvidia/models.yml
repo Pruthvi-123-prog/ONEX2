@@ -1,0 +1,35 @@
+- name: nvidia/nemotron-3-super
+  description: Default ONEX reasoning model for attack workflows, chosen for strong tool use and stable report generation.
+  thinking: true
+  native_web_search: false
+  native_web_fetch: false
+
+- name: nvidia/nemotron-3-nano
+  description: Fast ONEX NVIDIA model for lightweight reasoning and fallback flows.
+  thinking: false
+  native_web_search: false
+  native_web_fetch: false
+
+- name: nvidia/llama-3.3-nemotron-super-49b-v1.5
+  description: NVIDIA flagship reasoning and tool-calling model with strong reliability for complex flows.
+  thinking: true
+  native_web_search: false
+  native_web_fetch: false
+
+- name: nvidia/nemotron-3-super-120b-a12b
+  description: High-capability NVIDIA NIM reasoning model with strong chat support.
+  thinking: true
+  native_web_search: false
+  native_web_fetch: false
+
+- name: meta/llama-3.3-70b-instruct
+  description: Extremely fast and highly capable Llama 3.3 model on NIM for agentic planning.
+  thinking: true
+  native_web_search: false
+  native_web_fetch: false
+
+- name: meta/llama-3.1-8b-instruct
+  description: Blazing fast Llama 3.1 8B model for simple classification and parsing.
+  thinking: false
+  native_web_search: false
+  native_web_fetch: false

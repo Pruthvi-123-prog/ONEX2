@@ -1,0 +1,71 @@
+# NVIDIA NIM agent configuration.
+#
+# NVIDIA exposes an OpenAI-compatible API, so we keep the provider config in the
+# same per-agent shape as the other providers. Pricing is left unset because NIM
+# deployments can be self-hosted or billed outside PentAGI.
+simple:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.3
+  n: 1
+  max_tokens: 2048
+simple_json:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.3
+  n: 1
+  max_tokens: 2048
+  json: true
+primary_agent:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.7
+  n: 1
+  max_tokens: 16384
+assistant:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.7
+  n: 1
+  max_tokens: 16384
+generator:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.8
+  n: 1
+  max_tokens: 8192
+refiner:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.7
+  n: 1
+  max_tokens: 8192
+adviser:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.7
+  n: 1
+  max_tokens: 8192
+reflector:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.4
+  n: 1
+  max_tokens: 4096
+searcher:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.4
+  n: 1
+  max_tokens: 4096
+enricher:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.4
+  n: 1
+  max_tokens: 4096
+coder:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.6
+  n: 1
+  max_tokens: 20480
+installer:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.4
+  n: 1
+  max_tokens: 12288
+pentester:
+  model: "nvidia/nemotron-3-super"
+  temperature: 0.7
+  n: 1
+  max_tokens: 16384

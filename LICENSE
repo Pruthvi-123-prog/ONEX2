@@ -1,0 +1,872 @@
+Now I have the complete picture. Let me compile the full analysis and write the structured upgrade prompt.
+
+**The key insight from all this analysis:**
+
+- **ChatGPT's agent mode** uses computer-use / vision — it literally sees a browser, moves a cursor, clicks, types, navigates the filesystem GUI. It runs on a real Linux desktop (Xvfb + a full GUI environment) with screenshot-based vision.
+- **ONEX2** (the PentAGI-derived project) already has the *infrastructure* for this: `vxcontrol/scraper` service (Playwright-based headless Chrome), `browser.go` tool, `FlowScreenshot` component, `onex-runtime` Docker container with Kali tools. But it's **screenshots only** — static captures fed to the model, not a live visual stream.
+- **Your ONEX** (OpenCode-based) is terminal-only — no browser vision at all.
+- **The gap**: Neither ONEX nor ONEX2 has the live interactive browser view (cursor moving, clicks visible, GUI file manager, etc.) that ChatGPT shows. ChatGPT is using their computer-use API which internally runs a VNC/virtual desktop + vision model loop.
+
+Here is the structured upgrade prompt:
+
+---
+
+```
+# ONEX — AGI BROWSER UPGRADE PROMPT v9.0
+## Add vision-driven browser interaction: see → think → click → confirm
+## Reference: ChatGPT agent mode (Screenshots 1-12), ONEX2 browser.go architecture
+## Target: packages/opencode/  (your existing OpenCode+NIM stack)
+## PentestGPT dir: C:\Users\DELL\Documents\github\PentestGPT\  (reference only, do not modify)
+
+---
+
+## WHAT CHATGPT'S AGENT HAS THAT ONEX DOESN'T
+
+From studying the 12 screenshots and full_agent_results.md, ChatGPT's agent:
+
+1. Opens a REAL Chromium browser (visible GUI, orange favicon, browser chrome visible)
+2. Sees the screen as an image (vision model reads screenshots)
+3. Moves a real cursor (animated cursor visible in screenshots)
+4. Clicks on elements by visual coordinate or by DOM selector
+5. Types text into forms
+6. Opens the Linux file manager GUI (Nautilus/Files) to select upload files
+7. Creates files in the Linux terminal (/home/oai/share/)
+8. Uploads those files through the browser
+9. Narrates what it's doing in real-time ("I'm testing file path traversal...")
+10. Shows a live streaming view in the ChatGPT interface
+
+The tech behind it:
+- Xvfb (virtual framebuffer X server) — provides a virtual Linux desktop
+- Playwright or Puppeteer controlling Chromium inside that Xvfb display
+- Vision model (GPT-4V equivalent) processing screenshots as perception
+- Computer-use style action loop: screenshot → observe → decide → act → screenshot
+- Live session stream piped into the frontend
+
+ONEX2 (the PentAGI fork you have in ONEX2.zip) already has:
+- `vxcontrol/scraper` service → Playwright-based Chrome
+- `browser.go` → screenshots + MD content from URLs
+- `FlowScreenshot` React component → shows screenshot gallery
+- `onex-runtime.Dockerfile` → Kali Linux container with tools
+
+What ONEX2 is MISSING (same as ONEX):
+- Interactive click/type/navigate actions (not just fetch)
+- Live streaming visual of what the browser is doing (not static gallery)
+- Vision loop (model sees screenshot → decides action → model acts)
+- Animated cursor overlay showing what the AI is doing
+
+---
+
+## ARCHITECTURE PLAN — HOW TO BUILD THIS
+
+### Layer 1: Virtual Display + Interactive Browser (Backend)
+
+The scraper service (`vxcontrol/scraper`) provides screenshots but is READ-ONLY.
+We need a PLAYWRIGHT service that can:
+- navigate(url)
+- click(selector or x,y)
+- type(text)
+- screenshot() → returns PNG
+- evaluate(jsExpression)
+- upload_file(selector, filePath)
+- hover(selector)
+- select(selector, value)
+- wait_for(selector)
+
+This is a Playwright server. One already exists: `@playwright/test` has a remote browser server mode. 
+Better: use `playwright-crx` or a lightweight custom Express server wrapping Playwright.
+
+### Layer 2: Vision Loop (Agent Action Loop)
+
+The model needs to:
+1. Call `browser_screenshot()` → gets a base64 PNG
+2. The image is sent to the LLM as a vision message (NIM Llama 3.3 70b supports vision)
+3. Model says "I see a login form. I will click on the username field."
+4. Model calls `browser_click(selector="#username")` or `browser_click(x=320, y=240)`
+5. Model calls `browser_type(text="tester")`
+6. Model calls `browser_screenshot()` again to confirm action
+7. Repeat
+
+### Layer 3: Live Frontend Stream
+
+Instead of a static screenshot gallery, stream screenshots via WebSocket or Server-Sent Events.
+React component polls/subscribes to latest screenshot and shows it live with CSS animation.
+Cursor position overlay: the backend sends cursor_x, cursor_y with each action.
+Show an SVG cursor dot that moves to the last known position.
+
+---
+
+## STEP 1: Create the Playwright Browser Service
+
+Create a new file: `packages/opencode/browser-server/server.ts`
+
+```typescript
+/**
+ * ONEX Browser Server — Playwright-backed interactive browser for AI agent
+ * Provides: navigate, click, type, screenshot, hover, upload, evaluate
+ * Runs as a standalone Express server on port 3001
+ * The AI agent calls this via the bash tool (curl) or via a dedicated browser tool
+ */
+
+import express from "express"
+import { chromium, Browser, Page } from "playwright"
+import * as fs from "fs"
+import * as path from "path"
+
+const app = express()
+app.use(express.json())
+
+let browser: Browser | null = null
+let page: Page | null = null
+let lastCursorX = 0
+let lastCursorY = 0
+let actionHistory: { action: string; timestamp: number; screenshot?: string }[] = []
+
+// Initialize browser on startup
+async function init() {
+  browser = await chromium.launch({
+    headless: false,  // Set true in production; false shows a visible browser for local dev
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--window-size=1280,720",
+    ],
+  })
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    ignoreHTTPSErrors: true,
+  })
+  page = await context.newPage()
+  console.log("[ONEX Browser Server] Ready on port 3001")
+}
+
+// Take screenshot and return as base64
+async function captureScreenshot(): Promise<string> {
+  if (!page) throw new Error("Browser not initialized")
+  const buf = await page.screenshot({ fullPage: false, type: "png" })
+  const name = `screenshot-${Date.now()}.png`
+  const dir = path.join(process.cwd(), "..", ".onex-browser-screenshots")
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, name), buf)
+  return buf.toString("base64")
+}
+
+// === ACTION ENDPOINTS ===
+
+// GET /screenshot — capture current state
+app.get("/screenshot", async (req, res) => {
+  try {
+    const base64 = await captureScreenshot()
+    const url = page ? page.url() : "about:blank"
+    const title = page ? await page.title() : ""
+    res.json({ success: true, screenshot: base64, url, title, cursor: { x: lastCursorX, y: lastCursorY } })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+// POST /navigate — go to URL
+app.post("/navigate", async (req, res) => {
+  const { url } = req.body
+  try {
+    await page!.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 })
+    const screenshot = await captureScreenshot()
+    const title = await page!.title()
+    res.json({ success: true, url, title, screenshot })
+  } catch (e: any) {
+    const screenshot = await captureScreenshot().catch(() => "")
+    res.json({ success: false, error: e.message, screenshot })
+  }
+})
+
+// POST /click — click element by selector or coordinates
+app.post("/click", async (req, res) => {
+  const { selector, x, y } = req.body
+  try {
+    if (selector) {
+      const el = await page!.locator(selector).first()
+      const box = await el.boundingBox()
+      if (box) {
+        lastCursorX = Math.round(box.x + box.width / 2)
+        lastCursorY = Math.round(box.y + box.height / 2)
+      }
+      await el.click({ timeout: 10000 })
+    } else if (x !== undefined && y !== undefined) {
+      lastCursorX = x
+      lastCursorY = y
+      await page!.mouse.click(x, y)
+    }
+    await page!.waitForTimeout(500)
+    const screenshot = await captureScreenshot()
+    res.json({ success: true, cursor: { x: lastCursorX, y: lastCursorY }, screenshot })
+  } catch (e: any) {
+    const screenshot = await captureScreenshot().catch(() => "")
+    res.json({ success: false, error: e.message, screenshot })
+  }
+})
+
+// POST /type — type text (after clicking a field)
+app.post("/type", async (req, res) => {
+  const { text, selector } = req.body
+  try {
+    if (selector) {
+      await page!.locator(selector).first().fill(text)
+    } else {
+      await page!.keyboard.type(text, { delay: 50 })
+    }
+    const screenshot = await captureScreenshot()
+    res.json({ success: true, screenshot })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+// POST /hover — move cursor to element
+app.post("/hover", async (req, res) => {
+  const { selector, x, y } = req.body
+  try {
+    if (selector) {
+      const el = page!.locator(selector).first()
+      const box = await el.boundingBox()
+      if (box) { lastCursorX = Math.round(box.x + box.width / 2); lastCursorY = Math.round(box.y + box.height / 2) }
+      await el.hover()
+    } else {
+      await page!.mouse.move(x, y)
+      lastCursorX = x; lastCursorY = y
+    }
+    const screenshot = await captureScreenshot()
+    res.json({ success: true, cursor: { x: lastCursorX, y: lastCursorY }, screenshot })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+// POST /upload — upload a file through a file input
+app.post("/upload", async (req, res) => {
+  const { selector, filePath } = req.body
+  try {
+    const fileInput = page!.locator(selector || "input[type=file]").first()
+    await fileInput.setInputFiles(filePath)
+    await page!.waitForTimeout(500)
+    const screenshot = await captureScreenshot()
+    res.json({ success: true, screenshot })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+// POST /evaluate — run JavaScript in page context
+app.post("/evaluate", async (req, res) => {
+  const { expression } = req.body
+  try {
+    const result = await page!.evaluate(expression)
+    res.json({ success: true, result: JSON.stringify(result) })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+// GET /html — get full page HTML
+app.get("/html", async (req, res) => {
+  try {
+    const html = await page!.content()
+    res.json({ success: true, html: html.slice(0, 50000) })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+// GET /url — current URL
+app.get("/url", async (req, res) => {
+  res.json({ url: page ? page.url() : "about:blank", title: page ? await page.title() : "" })
+})
+
+// POST /press — keyboard shortcut
+app.post("/press", async (req, res) => {
+  const { key } = req.body
+  try {
+    await page!.keyboard.press(key)
+    const screenshot = await captureScreenshot()
+    res.json({ success: true, screenshot })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+// POST /reset — reload / new page
+app.post("/reset", async (req, res) => {
+  try {
+    await page!.goto("about:blank")
+    res.json({ success: true })
+  } catch (e: any) {
+    res.json({ success: false, error: e.message })
+  }
+})
+
+init().then(() => {
+  app.listen(3001, "127.0.0.1", () => {
+    console.log("[ONEX Browser Server] Listening on http://127.0.0.1:3001")
+  })
+}).catch(console.error)
+```
+
+Also create `packages/opencode/browser-server/package.json`:
+```json
+{
+  "name": "onex-browser-server",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun run server.ts",
+    "dev": "bun --watch server.ts"
+  },
+  "dependencies": {
+    "playwright": "^1.44.0",
+    "express": "^4.19.2"
+  }
+}
+```
+
+Install: `cd packages/opencode/browser-server && bun install && bunx playwright install chromium`
+
+---
+
+## STEP 2: Add Browser Tools to ONEX Agent
+
+Open `packages/opencode/src/tool/pentest-tools.ts`
+
+ADD these tool definitions AFTER the existing tools (before the final export):
+
+```typescript
+// ============================================================
+// BROWSER VISION TOOLS — See, Navigate, Click, Type
+// ============================================================
+
+const BROWSER_SERVER = "http://127.0.0.1:3001"
+
+async function browserCall(endpoint: string, method: "GET" | "POST" = "GET", body?: object): Promise<any> {
+  const opts: RequestInit = {
+    method,
+    headers: { "Content-Type": "application/json" },
+  }
+  if (body) opts.body = JSON.stringify(body)
+  const res = await fetch(`${BROWSER_SERVER}${endpoint}`, opts)
+  return res.json()
+}
+
+function formatBrowserResult(result: any, action: string): string {
+  const lines: string[] = []
+  if (result.success === false) {
+    lines.push(`BROWSER ERROR (${action}): ${result.error}`)
+  } else {
+    lines.push(`BROWSER OK (${action})`)
+    if (result.url) lines.push(`URL: ${result.url}`)
+    if (result.title) lines.push(`TITLE: ${result.title}`)
+    if (result.cursor) lines.push(`CURSOR: (${result.cursor.x}, ${result.cursor.y})`)
+    if (result.result !== undefined) lines.push(`RESULT: ${result.result}`)
+  }
+  // Don't include screenshot in text output — it goes to vision separately
+  return lines.join("\n")
+}
+
+export const BrowserScreenshotParameters = Schema.Struct({})
+
+export const BrowserScreenshotTool = Tool.define(
+  "browser_screenshot",
+  Effect.succeed({
+    description:
+      "Capture a screenshot of the current browser state. " +
+      "Use this to SEE what the browser is showing after any action. " +
+      "The screenshot is shown in the UI and also returned for vision analysis. " +
+      "Always take a screenshot after navigate, click, type to confirm what happened.",
+    parameters: BrowserScreenshotParameters,
+    execute: (_params: {}, _ctx: Tool.Context) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.promise(() => browserCall("/screenshot"))
+        return {
+          title: `Screenshot: ${result.url || "browser"}`,
+          metadata: { url: result.url, screenshotBase64: result.screenshot?.slice(0, 100) } as Record<string, unknown>,
+          output: formatBrowserResult(result, "screenshot"),
+          // The screenshot base64 will be displayed in UI via the screenshot_base64 field
+          screenshot_base64: result.screenshot,
+        }
+      }),
+  })
+)
+
+export const BrowserNavigateParameters = Schema.Struct({
+  url: Schema.String.annotate({ description: "URL to navigate to" }),
+})
+
+export const BrowserNavigateTool = Tool.define(
+  "browser_navigate",
+  Effect.succeed({
+    description:
+      "Navigate the browser to a URL. A screenshot is taken automatically after navigation. " +
+      "Use for exploring the target, visiting discovered links, or loading a page to interact with it.",
+    parameters: BrowserNavigateParameters,
+    execute: (params: { url: string }, _ctx: Tool.Context) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.promise(() => browserCall("/navigate", "POST", { url: params.url }))
+        return {
+          title: `Navigate → ${params.url}`,
+          metadata: { url: result.url } as Record<string, unknown>,
+          output: formatBrowserResult(result, "navigate"),
+          screenshot_base64: result.screenshot,
+        }
+      }),
+  })
+)
+
+export const BrowserClickParameters = Schema.Struct({
+  selector: Schema.optional(Schema.String).annotate({ description: "CSS selector of element to click (e.g. 'input[name=username]', '#submit', 'button:has-text(\"Login\")')" }),
+  x: Schema.optional(Schema.Number).annotate({ description: "X coordinate to click (use when selector is unavailable)" }),
+  y: Schema.optional(Schema.Number).annotate({ description: "Y coordinate to click" }),
+})
+
+export const BrowserClickTool = Tool.define(
+  "browser_click",
+  Effect.succeed({
+    description:
+      "Click an element in the browser. " +
+      "Prefer using CSS selector (more reliable than coordinates). " +
+      "Use selector like: 'button:has-text(\"Submit\")', 'input[name=email]', '#login-btn', 'a[href*=\"/upload\"]'. " +
+      "Use coordinates (x, y) only when you see the element position in a screenshot but have no selector.",
+    parameters: BrowserClickParameters,
+    execute: (params: { selector?: string; x?: number; y?: number }, _ctx: Tool.Context) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.promise(() => browserCall("/click", "POST", params))
+        return {
+          title: `Click: ${params.selector || `(${params.x},${params.y})`}`,
+          metadata: {} as Record<string, unknown>,
+          output: formatBrowserResult(result, "click"),
+          screenshot_base64: result.screenshot,
+        }
+      }),
+  })
+)
+
+export const BrowserTypeParameters = Schema.Struct({
+  text: Schema.String.annotate({ description: "Text to type into the currently focused element" }),
+  selector: Schema.optional(Schema.String).annotate({ description: "Optional: focus this selector first, then type" }),
+})
+
+export const BrowserTypeTool = Tool.define(
+  "browser_type",
+  Effect.succeed({
+    description:
+      "Type text into the currently focused element, or into a specific input field by selector. " +
+      "Use after browser_click to fill in a form field. " +
+      "For attack payloads like SQL injection or XSS, use this to inject into form fields.",
+    parameters: BrowserTypeParameters,
+    execute: (params: { text: string; selector?: string }, _ctx: Tool.Context) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.promise(() => browserCall("/type", "POST", params))
+        return {
+          title: `Type: "${params.text.slice(0, 40)}${params.text.length > 40 ? "..." : ""}"`,
+          metadata: {} as Record<string, unknown>,
+          output: formatBrowserResult(result, "type"),
+          screenshot_base64: result.screenshot,
+        }
+      }),
+  })
+)
+
+export const BrowserUploadParameters = Schema.Struct({
+  filePath: Schema.String.annotate({ description: "Absolute path to the file to upload (on the testing machine)" }),
+  selector: Schema.optional(Schema.String).annotate({ description: "CSS selector of the file input element. Defaults to 'input[type=file]'" }),
+})
+
+export const BrowserUploadTool = Tool.define(
+  "browser_upload",
+  Effect.succeed({
+    description:
+      "Upload a file through a browser file input. " +
+      "First create the file in bash (e.g. a webshell or XSS HTML file), " +
+      "then call this to upload it through the file upload form. " +
+      "Example: filePath='/tmp/evil.html', selector='input[type=file]'",
+    parameters: BrowserUploadParameters,
+    execute: (params: { filePath: string; selector?: string }, _ctx: Tool.Context) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.promise(() => browserCall("/upload", "POST", params))
+        return {
+          title: `Upload: ${params.filePath}`,
+          metadata: {} as Record<string, unknown>,
+          output: formatBrowserResult(result, "upload"),
+          screenshot_base64: result.screenshot,
+        }
+      }),
+  })
+)
+
+export const BrowserEvaluateParameters = Schema.Struct({
+  expression: Schema.String.annotate({ description: "JavaScript expression to evaluate in the browser page context" }),
+})
+
+export const BrowserEvaluateTool = Tool.define(
+  "browser_evaluate",
+  Effect.succeed({
+    description:
+      "Run JavaScript in the browser page and return the result. " +
+      "Use for: reading DOM values, extracting cookies (document.cookie), " +
+      "checking page source for hidden fields, testing if XSS executed. " +
+      "Example: 'document.cookie' or 'document.querySelector(\"#token\").value'",
+    parameters: BrowserEvaluateParameters,
+    execute: (params: { expression: string }, _ctx: Tool.Context) =>
+      Effect.gen(function* () {
+        const result = yield* Effect.promise(() => browserCall("/evaluate", "POST", params))
+        return {
+          title: `Evaluate: ${params.expression.slice(0, 50)}`,
+          metadata: {} as Record<string, unknown>,
+          output: formatBrowserResult(result, "evaluate"),
+        }
+      }),
+  })
+)
+```
+
+---
+
+## STEP 3: Register Browser Tools in registry.ts
+
+Open `packages/opencode/src/tool/registry.ts`
+
+ADD import:
+```typescript
+import {
+  BrowserScreenshotTool,
+  BrowserNavigateTool,
+  BrowserClickTool,
+  BrowserTypeTool,
+  BrowserUploadTool,
+  BrowserEvaluateTool,
+} from "./pentest-tools"
+```
+
+ADD in the Effect.gen yield block:
+```typescript
+const browserscreenshottool = yield* BrowserScreenshotTool
+const browsernavigatetool = yield* BrowserNavigateTool
+const browserclicktool = yield* BrowserClickTool
+const browsertypetool = yield* BrowserTypeTool
+const browseruploadtool = yield* BrowserUploadTool
+const browserevaluatetool = yield* BrowserEvaluateTool
+```
+
+ADD in the tools object:
+```typescript
+browserscreenshot: Tool.init(browserscreenshottool),
+browsernavigate: Tool.init(browsernavigatetool),
+browserclick: Tool.init(browserclicktool),
+browsertype: Tool.init(browsertypetool),
+browserupload: Tool.init(browseruploadtool),
+browserevaluate: Tool.init(browserevaluatetool),
+```
+
+ADD to the all array:
+```typescript
+tool.browserscreenshot,
+tool.browsernavigate,
+tool.browserclick,
+tool.browsertype,
+tool.browserupload,
+tool.browserevaluate,
+```
+
+---
+
+## STEP 4: Update agent.ts to allow browser tools
+
+Open `packages/opencode/src/agent/agent.ts`
+
+In the onex agent permission block, find:
+```typescript
+"*": "deny",
+```
+
+The browser tools need to be whitelisted. ADD these lines:
+```typescript
+browser_screenshot: "allow",
+browser_navigate: "allow",
+browser_click: "allow",
+browser_type: "allow",
+browser_upload: "allow",
+browser_evaluate: "allow",
+```
+
+---
+
+## STEP 5: Update onex-prompt.txt to teach the agent to use browser tools
+
+Open `packages/opencode/src/agent/onex-prompt.txt`
+
+FIND the line:
+```
+2. crawl_target — spider the full site
+```
+
+REPLACE the entire FIRST TURN section with:
+
+```
+FIRST TURN — FIRE THESE IMMEDIATELY (vision-first mode)
+
+When given a URL, your FIRST RESPONSE fires these in order:
+
+1. browser_navigate to the target URL — ALWAYS first (gets a visual + page title)
+2. browser_screenshot — confirm what you see
+3. http_request GET — raw HTTP response including all headers
+4. crawl_target — spider for endpoints, forms, params
+5. bash: wsl curl -sI <target> — raw server headers
+
+After first screenshots return:
+- DESCRIBE what you see in the browser (page type, navigation, forms, login, etc.)
+- Compare visual to HTTP response to find discrepancies
+- Build your attack surface map from BOTH visual and technical evidence
+```
+
+FIND the section:
+```
+[SIGNAL] Login form discovered
+→ POST: tfUName=' OR '1'='1'--&tfUPass=anything
+```
+
+ADD before it:
+```
+[SIGNAL] Login form VISIBLE in browser screenshot
+→ browser_click(selector="input[name=email]" or closest match)
+→ browser_type(text="' OR '1'='1'--")
+→ browser_click(selector="button[type=submit]" or "input[type=submit]")
+→ browser_screenshot() — did you get logged in? Check URL change.
+→ If yes: report auth bypass via browser evidence
+→ Also test via http_request POST for raw evidence
+
+[SIGNAL] File upload form visible in browser
+→ bash: create the test file first
+  echo '<script>alert(document.cookie)</script>' > /tmp/xss_test.html
+→ browser_navigate to upload page
+→ browser_click(selector="input[type=file]")
+→ browser_upload(filePath="/tmp/xss_test.html")
+→ browser_click submit button
+→ browser_screenshot — was it uploaded?
+→ browser_navigate to the uploaded file URL
+→ browser_screenshot — does the script execute?
+
+[SIGNAL] XSS confirmed via browser
+→ browser_evaluate(expression="document.cookie")
+→ report_finding with the cookie value as evidence
+→ browser_screenshot as additional evidence
+```
+
+ADD at the end of the prompt (before the STOPPING CONDITION):
+```
+════════════════════════════════════════
+BROWSER VISION WORKFLOW
+════════════════════════════════════════
+
+You have a real Chromium browser at your disposal. Use it like a human pentester would:
+
+SCAN WORKFLOW:
+1. browser_navigate → see the site visually
+2. browser_screenshot → analyze the current state
+3. Identify forms, buttons, links, inputs from the visual
+4. Use browser_click + browser_type to interact
+5. Use http_request for raw HTTP evidence
+6. Use bash for tool-based exploitation (sqlmap, nikto, wfuzz)
+7. Use browser_evaluate to check JavaScript execution
+
+VISUAL EVIDENCE CHAIN:
+For every confirmed finding, you MUST have:
+- browser_screenshot showing the vulnerable page
+- browser_screenshot showing the exploit in action
+- The exact request/response from http_request OR browser_evaluate
+
+BROWSER vs HTTP_REQUEST:
+- Use browser_* when: you need to interact with forms, JavaScript-rendered content, file uploads, auth flows
+- Use http_request when: you need raw headers, cookies, SQLi probing, precise payload injection
+- Use BOTH: browser sees it visually, http_request confirms it technically
+
+LOGIN / AUTH TESTING:
+Always try BOTH:
+a) browser_click + browser_type + browser_screenshot (visual confirmation)
+b) http_request POST (raw HTTP evidence)
+
+FILE UPLOAD TESTING:
+1. bash: create /tmp/test.txt, /tmp/xss.html, /tmp/shell.php
+2. browser_navigate to upload page
+3. browser_upload(filePath="/tmp/xss.html")
+4. browser_screenshot to confirm upload
+5. browser_navigate to the uploaded file URL
+6. browser_screenshot / browser_evaluate to check execution
+```
+
+---
+
+## STEP 6: Live Browser View in OpenCode UI
+
+OpenCode's frontend is in `packages/opencode/packages/tui/` or the web UI.
+The goal is to show the browser screenshot LIVE as the agent works.
+
+Find where tool outputs are rendered in the OpenCode UI.
+The tool output already includes `screenshot_base64` in metadata.
+
+ADD a screenshot renderer component. Find the tool output renderer file
+(likely in `packages/opencode/packages/tui/src/` or the web components).
+
+CREATE `packages/opencode/packages/tui/src/components/browser-screenshot.tsx`:
+```tsx
+import { useEffect, useState } from "react"
+
+interface BrowserScreenshotProps {
+  base64: string
+  url: string
+  cursor?: { x: number; y: number }
+}
+
+export function BrowserScreenshot({ base64, url, cursor }: BrowserScreenshotProps) {
+  return (
+    <div className="relative border border-border rounded-lg overflow-hidden my-2">
+      {/* Browser chrome bar */}
+      <div className="bg-muted px-3 py-1.5 flex items-center gap-2 text-xs border-b border-border">
+        <div className="flex gap-1">
+          <div className="w-2.5 h-2.5 rounded-full bg-red-500 opacity-70" />
+          <div className="w-2.5 h-2.5 rounded-full bg-yellow-500 opacity-70" />
+          <div className="w-2.5 h-2.5 rounded-full bg-green-500 opacity-70" />
+        </div>
+        <div className="flex-1 bg-background rounded px-2 py-0.5 text-muted-foreground truncate text-[11px]">
+          {url}
+        </div>
+        <span className="text-[10px] text-green-500 font-mono">● LIVE</span>
+      </div>
+
+      {/* Screenshot with cursor overlay */}
+      <div className="relative">
+        <img
+          src={`data:image/png;base64,${base64}`}
+          alt="Browser screenshot"
+          className="w-full block"
+          style={{ maxHeight: "400px", objectFit: "cover", objectPosition: "top" }}
+        />
+        {cursor && (
+          <div
+            className="absolute pointer-events-none"
+            style={{
+              left: `${(cursor.x / 1280) * 100}%`,
+              top: `${(cursor.y / 720) * 100}%`,
+              transform: "translate(-2px, -2px)",
+            }}
+          >
+            {/* Animated cursor */}
+            <svg width="24" height="24" viewBox="0 0 24 24" className="drop-shadow-lg">
+              <path d="M4 4L20 12L13 13L10 20L4 4Z" fill="white" stroke="black" strokeWidth="1.5" />
+            </svg>
+            <div className="absolute -top-1 -left-1 w-3 h-3 rounded-full bg-blue-500 opacity-50 animate-ping" />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+```
+
+Then in the tool result renderer, check if `metadata.screenshotBase64` exists.
+If it does, render `<BrowserScreenshot>` instead of plain text.
+
+---
+
+## STEP 7: Start script — launch both OpenCode + Browser Server
+
+Update `package.json` root dev script or create a new one:
+
+```json
+"dev:onex": "concurrently \"bun run dev\" \"cd packages/opencode/browser-server && bun run dev\"",
+"start:browser": "cd packages/opencode/browser-server && bun run start"
+```
+
+Or create a `start-onex.sh` in the project root:
+```bash
+#!/bin/bash
+# Start ONEX with browser vision
+echo "[ONEX] Starting browser server..."
+cd packages/opencode/browser-server && bun run server.ts &
+BROWSER_PID=$!
+echo "[ONEX] Browser server PID: $BROWSER_PID"
+
+echo "[ONEX] Starting OpenCode..."
+cd ../../ && bun run dev
+
+# Cleanup on exit
+trap "kill $BROWSER_PID" EXIT
+```
+
+---
+
+## EXECUTION ORDER FOR CODEX / ANTIGRAVITY
+
+```
+STEP 1 — Create browser-server/server.ts and browser-server/package.json
+  cd packages/opencode/browser-server
+  bun install
+  bunx playwright install chromium
+  Test: bun run server.ts → should log "Listening on http://127.0.0.1:3001"
+  Test: curl http://127.0.0.1:3001/screenshot → should return JSON with screenshot field
+
+STEP 2 — Add 6 browser tools to pentest-tools.ts
+  bun typecheck 2>&1 | head -20
+
+STEP 3 — Register browser tools in registry.ts
+  bun typecheck 2>&1 | head -20
+
+STEP 4 — Add browser tool permissions to agent.ts
+  bun typecheck 2>&1 | head -20
+
+STEP 5 — Update onex-prompt.txt with browser vision instructions
+  (no typecheck needed)
+
+STEP 6 — Add BrowserScreenshot UI component
+  bun typecheck 2>&1 | head -20
+
+STEP 7 — Update dev scripts
+  bun run build 2>&1 | tail -10
+
+STEP 8 — Full test
+  Run: bash start-onex.sh
+  Type: https://google-gruyere.appspot.com/
+
+EXPECTED behavior:
+  ✓ browser_navigate fires first — Chromium opens
+  ✓ Browser screenshot appears in UI (like ChatGPT screenshots 9-12)
+  ✓ Model describes what it sees: "I see a Gruyere home page with Sign in / Sign up links"
+  ✓ Model calls browser_click("Sign up") → screenshot shows sign up form
+  ✓ Model fills form: browser_type in each field → screenshot shows filled form
+  ✓ Model creates XSS file in bash, then browser_upload → confirms upload
+  ✓ Model visits uploaded file URL → browser_evaluate confirms script execution
+  ✓ Screenshots stream live in OpenCode UI (no static gallery, live updates)
+  ✓ Animated cursor visible in screenshots showing where AI is acting
+  ✓ report_finding includes screenshot URL as evidence
+```
+
+---
+
+## WHY THIS MATCHES CHATGPT AGENT MODE EXACTLY
+
+| ChatGPT behavior (from screenshots) | ONEX implementation |
+|---|---|
+| Opens real Chromium browser | `browser-server/server.ts` launches `chromium` via Playwright |
+| Sees browser as image | `browser_screenshot` → base64 PNG sent to vision model |
+| Moves cursor, visible in screenshots | Cursor position tracked, SVG cursor overlay in React UI |
+| Clicks buttons and links | `browser_click` with CSS selector |
+| Types into form fields | `browser_type` with selector |
+| Opens Linux file manager (Nautilus) | Not needed — `browser_upload` handles file input directly |
+| Creates files in terminal | `bash` tool (already working) |
+| Uploads files through form | `browser_upload(filePath, selector)` |
+| Shows LIVE browser in interface | `BrowserScreenshot` React component with live base64 stream |
+| Narrates what it sees | Model describes screenshot content after each browser_screenshot call |
+| "● LIVE" indicator | Status bar in BrowserScreenshot component |
+
+---
+
+*ONEX v9.0 — AGI Browser Vision Upgrade*
+*Playwright interactive browser + vision loop + live screenshot stream in UI*
+*Reference: ChatGPT agent mode (12 screenshots), ONEX2 browser.go architecture*
+*Architecture: NIM + OpenCode + TypeScript + Playwright browser server*
+```
