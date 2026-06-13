@@ -58,6 +58,7 @@ type FlowSubscriber interface {
 	FlowFileUpdated(ctx context.Context) (<-chan *model.FlowFile, error)
 	FlowFileDeleted(ctx context.Context) (<-chan *model.FlowFile, error)
 	ScreenshotAdded(ctx context.Context) (<-chan *model.Screenshot, error)
+	BrowserActionAdded(ctx context.Context) (<-chan *model.BrowserAction, error)
 	TerminalLogAdded(ctx context.Context) (<-chan *model.TerminalLog, error)
 	MessageLogAdded(ctx context.Context) (<-chan *model.MessageLog, error)
 	MessageLogUpdated(ctx context.Context) (<-chan *model.MessageLog, error)
@@ -121,6 +122,7 @@ type FlowPublisher interface {
 	FlowFileUpdated(ctx context.Context, file *model.FlowFile)
 	FlowFileDeleted(ctx context.Context, file *model.FlowFile)
 	ScreenshotAdded(ctx context.Context, screenshot database.Screenshot)
+	BrowserActionAdded(ctx context.Context, actionType string, x, y int, text string)
 	TerminalLogAdded(ctx context.Context, terminalLog database.Termlog)
 	MessageLogAdded(ctx context.Context, messageLog database.Msglog)
 	MessageLogUpdated(ctx context.Context, messageLog database.Msglog)
@@ -207,6 +209,7 @@ type controller struct {
 	flowFileUpdated     Channel[*model.FlowFile]
 	flowFileDeleted     Channel[*model.FlowFile]
 	screenshotAdded     Channel[*model.Screenshot]
+	browserActionAdded  Channel[*model.BrowserAction]
 	terminalLogAdded    Channel[*model.TerminalLog]
 	messageLogAdded     Channel[*model.MessageLog]
 	messageLogUpdated   Channel[*model.MessageLog]
@@ -264,6 +267,7 @@ func NewSubscriptionsController() SubscriptionsController {
 		flowFileUpdated:     NewChannel[*model.FlowFile](),
 		flowFileDeleted:     NewChannel[*model.FlowFile](),
 		screenshotAdded:     NewChannel[*model.Screenshot](),
+		browserActionAdded:  NewChannel[*model.BrowserAction](),
 		terminalLogAdded:    NewChannel[*model.TerminalLog](),
 		messageLogAdded:     NewChannel[*model.MessageLog](),
 		messageLogUpdated:   NewChannel[*model.MessageLog](),

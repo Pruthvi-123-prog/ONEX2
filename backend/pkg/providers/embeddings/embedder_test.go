@@ -404,6 +404,21 @@ func TestNew_EmptyProvider(t *testing.T) {
 		EmbeddingProvider: "",
 	}
 
+	// With no provider and no credentials of any kind, the embedder degrades to a
+	// clean no-op (disabled vector memory) instead of erroring a black-box run.
+	e, err := New(cfg)
+	require.NoError(t, err)
+	require.NotNil(t, e)
+	assert.False(t, e.IsAvailable())
+}
+
+func TestNew_UnsupportedProvider(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.Config{
+		EmbeddingProvider: "definitely-not-a-provider",
+	}
+
 	e, err := New(cfg)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unsupported embedding provider")

@@ -178,6 +178,15 @@ type ComplexityRoot struct {
 		Type         func(childComplexity int) int
 	}
 
+	BrowserAction struct {
+		FlowID    func(childComplexity int) int
+		Text      func(childComplexity int) int
+		Timestamp func(childComplexity int) int
+		Type      func(childComplexity int) int
+		X         func(childComplexity int) int
+		Y         func(childComplexity int) int
+	}
+
 	DailyFlowsStats struct {
 		Date  func(childComplexity int) int
 		Stats func(childComplexity int) int
@@ -212,6 +221,7 @@ type ComplexityRoot struct {
 		Gemini    func(childComplexity int) int
 		Glm       func(childComplexity int) int
 		Kimi      func(childComplexity int) int
+		NvidiaNim func(childComplexity int) int
 		Ollama    func(childComplexity int) int
 		Openai    func(childComplexity int) int
 		Qwen      func(childComplexity int) int
@@ -441,6 +451,7 @@ type ComplexityRoot struct {
 		Gemini    func(childComplexity int) int
 		Glm       func(childComplexity int) int
 		Kimi      func(childComplexity int) int
+		NvidiaNim func(childComplexity int) int
 		Ollama    func(childComplexity int) int
 		Openai    func(childComplexity int) int
 		Qwen      func(childComplexity int) int
@@ -454,6 +465,7 @@ type ComplexityRoot struct {
 		Gemini    func(childComplexity int) int
 		Glm       func(childComplexity int) int
 		Kimi      func(childComplexity int) int
+		NvidiaNim func(childComplexity int) int
 		Ollama    func(childComplexity int) int
 		Openai    func(childComplexity int) int
 		Qwen      func(childComplexity int) int
@@ -552,6 +564,7 @@ type ComplexityRoot struct {
 		AssistantLogAdded        func(childComplexity int, flowID int64) int
 		AssistantLogUpdated      func(childComplexity int, flowID int64) int
 		AssistantUpdated         func(childComplexity int, flowID int64) int
+		BrowserActionAdded       func(childComplexity int, flowID int64) int
 		FlowCreated              func(childComplexity int) int
 		FlowDeleted              func(childComplexity int) int
 		FlowFileAdded            func(childComplexity int, flowID int64) int
@@ -825,6 +838,7 @@ type SubscriptionResolver interface {
 	FlowFileUpdated(ctx context.Context, flowID int64) (<-chan *model.FlowFile, error)
 	FlowFileDeleted(ctx context.Context, flowID int64) (<-chan *model.FlowFile, error)
 	ScreenshotAdded(ctx context.Context, flowID int64) (<-chan *model.Screenshot, error)
+	BrowserActionAdded(ctx context.Context, flowID int64) (<-chan *model.BrowserAction, error)
 	TerminalLogAdded(ctx context.Context, flowID int64) (<-chan *model.TerminalLog, error)
 	MessageLogAdded(ctx context.Context, flowID int64) (<-chan *model.MessageLog, error)
 	MessageLogUpdated(ctx context.Context, flowID int64) (<-chan *model.MessageLog, error)
@@ -1516,6 +1530,48 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.AssistantLog.Type(childComplexity), true
 
+	case "BrowserAction.flowId":
+		if e.complexity.BrowserAction.FlowID == nil {
+			break
+		}
+
+		return e.complexity.BrowserAction.FlowID(childComplexity), true
+
+	case "BrowserAction.text":
+		if e.complexity.BrowserAction.Text == nil {
+			break
+		}
+
+		return e.complexity.BrowserAction.Text(childComplexity), true
+
+	case "BrowserAction.timestamp":
+		if e.complexity.BrowserAction.Timestamp == nil {
+			break
+		}
+
+		return e.complexity.BrowserAction.Timestamp(childComplexity), true
+
+	case "BrowserAction.type":
+		if e.complexity.BrowserAction.Type == nil {
+			break
+		}
+
+		return e.complexity.BrowserAction.Type(childComplexity), true
+
+	case "BrowserAction.x":
+		if e.complexity.BrowserAction.X == nil {
+			break
+		}
+
+		return e.complexity.BrowserAction.X(childComplexity), true
+
+	case "BrowserAction.y":
+		if e.complexity.BrowserAction.Y == nil {
+			break
+		}
+
+		return e.complexity.BrowserAction.Y(childComplexity), true
+
 	case "DailyFlowsStats.date":
 		if e.complexity.DailyFlowsStats.Date == nil {
 			break
@@ -1641,6 +1697,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.DefaultProvidersConfig.Kimi(childComplexity), true
+
+	case "DefaultProvidersConfig.nvidiaNim":
+		if e.complexity.DefaultProvidersConfig.NvidiaNim == nil {
+			break
+		}
+
+		return e.complexity.DefaultProvidersConfig.NvidiaNim(childComplexity), true
 
 	case "DefaultProvidersConfig.ollama":
 		if e.complexity.DefaultProvidersConfig.Ollama == nil {
@@ -2896,6 +2959,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.ProvidersModelsList.Kimi(childComplexity), true
 
+	case "ProvidersModelsList.nvidiaNim":
+		if e.complexity.ProvidersModelsList.NvidiaNim == nil {
+			break
+		}
+
+		return e.complexity.ProvidersModelsList.NvidiaNim(childComplexity), true
+
 	case "ProvidersModelsList.ollama":
 		if e.complexity.ProvidersModelsList.Ollama == nil {
 			break
@@ -2965,6 +3035,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.ProvidersReadinessStatus.Kimi(childComplexity), true
+
+	case "ProvidersReadinessStatus.nvidiaNim":
+		if e.complexity.ProvidersReadinessStatus.NvidiaNim == nil {
+			break
+		}
+
+		return e.complexity.ProvidersReadinessStatus.NvidiaNim(childComplexity), true
 
 	case "ProvidersReadinessStatus.ollama":
 		if e.complexity.ProvidersReadinessStatus.Ollama == nil {
@@ -3695,6 +3772,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.Subscription.AssistantUpdated(childComplexity, args["flowId"].(int64)), true
+
+	case "Subscription.browserActionAdded":
+		if e.complexity.Subscription.BrowserActionAdded == nil {
+			break
+		}
+
+		args, err := ec.field_Subscription_browserActionAdded_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Subscription.BrowserActionAdded(childComplexity, args["flowId"].(int64)), true
 
 	case "Subscription.flowCreated":
 		if e.complexity.Subscription.FlowCreated == nil {
@@ -7860,6 +7949,38 @@ func (ec *executionContext) field_Subscription_assistantUpdated_args(ctx context
 	return args, nil
 }
 func (ec *executionContext) field_Subscription_assistantUpdated_argsFlowID(
+	ctx context.Context,
+	rawArgs map[string]interface{},
+) (int64, error) {
+	// We won't call the directive if the argument is null.
+	// Set call_argument_directives_with_null to true to call directives
+	// even if the argument is null.
+	_, ok := rawArgs["flowId"]
+	if !ok {
+		var zeroVal int64
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("flowId"))
+	if tmp, ok := rawArgs["flowId"]; ok {
+		return ec.unmarshalNID2int64(ctx, tmp)
+	}
+
+	var zeroVal int64
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Subscription_browserActionAdded_args(ctx context.Context, rawArgs map[string]interface{}) (map[string]interface{}, error) {
+	var err error
+	args := map[string]interface{}{}
+	arg0, err := ec.field_Subscription_browserActionAdded_argsFlowID(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["flowId"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Subscription_browserActionAdded_argsFlowID(
 	ctx context.Context,
 	rawArgs map[string]interface{},
 ) (int64, error) {
@@ -12867,6 +12988,267 @@ func (ec *executionContext) fieldContext_AssistantLog_createdAt(_ context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _BrowserAction_flowId(ctx context.Context, field graphql.CollectedField, obj *model.BrowserAction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_BrowserAction_flowId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FlowID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int64)
+	fc.Result = res
+	return ec.marshalNID2int64(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_BrowserAction_flowId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BrowserAction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BrowserAction_type(ctx context.Context, field graphql.CollectedField, obj *model.BrowserAction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_BrowserAction_type(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Type, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_BrowserAction_type(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BrowserAction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BrowserAction_x(ctx context.Context, field graphql.CollectedField, obj *model.BrowserAction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_BrowserAction_x(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.X, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_BrowserAction_x(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BrowserAction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BrowserAction_y(ctx context.Context, field graphql.CollectedField, obj *model.BrowserAction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_BrowserAction_y(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Y, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_BrowserAction_y(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BrowserAction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BrowserAction_text(ctx context.Context, field graphql.CollectedField, obj *model.BrowserAction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_BrowserAction_text(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Text, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_BrowserAction_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BrowserAction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BrowserAction_timestamp(ctx context.Context, field graphql.CollectedField, obj *model.BrowserAction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_BrowserAction_timestamp(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Timestamp, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(time.Time)
+	fc.Result = res
+	return ec.marshalNTime2timeᚐTime(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_BrowserAction_timestamp(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BrowserAction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Time does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _DailyFlowsStats_date(ctx context.Context, field graphql.CollectedField, obj *model.DailyFlowsStats) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_DailyFlowsStats_date(ctx, field)
 	if err != nil {
@@ -13969,6 +14351,61 @@ func (ec *executionContext) _DefaultProvidersConfig_qwen(ctx context.Context, fi
 }
 
 func (ec *executionContext) fieldContext_DefaultProvidersConfig_qwen(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DefaultProvidersConfig",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_ProviderConfig_id(ctx, field)
+			case "name":
+				return ec.fieldContext_ProviderConfig_name(ctx, field)
+			case "type":
+				return ec.fieldContext_ProviderConfig_type(ctx, field)
+			case "agents":
+				return ec.fieldContext_ProviderConfig_agents(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_ProviderConfig_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_ProviderConfig_updatedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ProviderConfig", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DefaultProvidersConfig_nvidiaNim(ctx context.Context, field graphql.CollectedField, obj *model.DefaultProvidersConfig) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DefaultProvidersConfig_nvidiaNim(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.NvidiaNim, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ProviderConfig)
+	fc.Result = res
+	return ec.marshalOProviderConfig2ᚖpentagiᚋpkgᚋgraphᚋmodelᚐProviderConfig(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DefaultProvidersConfig_nvidiaNim(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "DefaultProvidersConfig",
 		Field:      field,
@@ -21145,6 +21582,8 @@ func (ec *executionContext) fieldContext_ProvidersConfig_enabled(_ context.Conte
 				return ec.fieldContext_ProvidersReadinessStatus_kimi(ctx, field)
 			case "qwen":
 				return ec.fieldContext_ProvidersReadinessStatus_qwen(ctx, field)
+			case "nvidiaNim":
+				return ec.fieldContext_ProvidersReadinessStatus_nvidiaNim(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ProvidersReadinessStatus", field.Name)
 		},
@@ -21211,6 +21650,8 @@ func (ec *executionContext) fieldContext_ProvidersConfig_default(_ context.Conte
 				return ec.fieldContext_DefaultProvidersConfig_kimi(ctx, field)
 			case "qwen":
 				return ec.fieldContext_DefaultProvidersConfig_qwen(ctx, field)
+			case "nvidiaNim":
+				return ec.fieldContext_DefaultProvidersConfig_nvidiaNim(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type DefaultProvidersConfig", field.Name)
 		},
@@ -21332,6 +21773,8 @@ func (ec *executionContext) fieldContext_ProvidersConfig_models(_ context.Contex
 				return ec.fieldContext_ProvidersModelsList_kimi(ctx, field)
 			case "qwen":
 				return ec.fieldContext_ProvidersModelsList_qwen(ctx, field)
+			case "nvidiaNim":
+				return ec.fieldContext_ProvidersModelsList_nvidiaNim(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ProvidersModelsList", field.Name)
 		},
@@ -21878,6 +22321,59 @@ func (ec *executionContext) fieldContext_ProvidersModelsList_qwen(_ context.Cont
 	return fc, nil
 }
 
+func (ec *executionContext) _ProvidersModelsList_nvidiaNim(ctx context.Context, field graphql.CollectedField, obj *model.ProvidersModelsList) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ProvidersModelsList_nvidiaNim(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.NvidiaNim, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.([]*model.ModelConfig)
+	fc.Result = res
+	return ec.marshalOModelConfig2ᚕᚖpentagiᚋpkgᚋgraphᚋmodelᚐModelConfigᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ProvidersModelsList_nvidiaNim(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProvidersModelsList",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "name":
+				return ec.fieldContext_ModelConfig_name(ctx, field)
+			case "description":
+				return ec.fieldContext_ModelConfig_description(ctx, field)
+			case "releaseDate":
+				return ec.fieldContext_ModelConfig_releaseDate(ctx, field)
+			case "thinking":
+				return ec.fieldContext_ModelConfig_thinking(ctx, field)
+			case "price":
+				return ec.fieldContext_ModelConfig_price(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ModelConfig", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ProvidersReadinessStatus_openai(ctx context.Context, field graphql.CollectedField, obj *model.ProvidersReadinessStatus) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_ProvidersReadinessStatus_openai(ctx, field)
 	if err != nil {
@@ -22306,6 +22802,50 @@ func (ec *executionContext) _ProvidersReadinessStatus_qwen(ctx context.Context, 
 }
 
 func (ec *executionContext) fieldContext_ProvidersReadinessStatus_qwen(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProvidersReadinessStatus",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProvidersReadinessStatus_nvidiaNim(ctx context.Context, field graphql.CollectedField, obj *model.ProvidersReadinessStatus) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ProvidersReadinessStatus_nvidiaNim(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.NvidiaNim, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ProvidersReadinessStatus_nvidiaNim(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "ProvidersReadinessStatus",
 		Field:      field,
@@ -27281,6 +27821,89 @@ func (ec *executionContext) fieldContext_Subscription_screenshotAdded(ctx contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Subscription_screenshotAdded_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Subscription_browserActionAdded(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	fc, err := ec.fieldContext_Subscription_browserActionAdded(ctx, field)
+	if err != nil {
+		return nil
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = nil
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (interface{}, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Subscription().BrowserActionAdded(rctx, fc.Args["flowId"].(int64))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return nil
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return nil
+	}
+	return func(ctx context.Context) graphql.Marshaler {
+		select {
+		case res, ok := <-resTmp.(<-chan *model.BrowserAction):
+			if !ok {
+				return nil
+			}
+			return graphql.WriterFunc(func(w io.Writer) {
+				w.Write([]byte{'{'})
+				graphql.MarshalString(field.Alias).MarshalGQL(w)
+				w.Write([]byte{':'})
+				ec.marshalNBrowserAction2ᚖpentagiᚋpkgᚋgraphᚋmodelᚐBrowserAction(ctx, field.Selections, res).MarshalGQL(w)
+				w.Write([]byte{'}'})
+			})
+		case <-ctx.Done():
+			return nil
+		}
+	}
+}
+
+func (ec *executionContext) fieldContext_Subscription_browserActionAdded(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "flowId":
+				return ec.fieldContext_BrowserAction_flowId(ctx, field)
+			case "type":
+				return ec.fieldContext_BrowserAction_type(ctx, field)
+			case "x":
+				return ec.fieldContext_BrowserAction_x(ctx, field)
+			case "y":
+				return ec.fieldContext_BrowserAction_y(ctx, field)
+			case "text":
+				return ec.fieldContext_BrowserAction_text(ctx, field)
+			case "timestamp":
+				return ec.fieldContext_BrowserAction_timestamp(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type BrowserAction", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Subscription_browserActionAdded_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -37380,6 +38003,67 @@ func (ec *executionContext) _AssistantLog(ctx context.Context, sel ast.Selection
 	return out
 }
 
+var browserActionImplementors = []string{"BrowserAction"}
+
+func (ec *executionContext) _BrowserAction(ctx context.Context, sel ast.SelectionSet, obj *model.BrowserAction) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, browserActionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BrowserAction")
+		case "flowId":
+			out.Values[i] = ec._BrowserAction_flowId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "type":
+			out.Values[i] = ec._BrowserAction_type(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "x":
+			out.Values[i] = ec._BrowserAction_x(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "y":
+			out.Values[i] = ec._BrowserAction_y(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "text":
+			out.Values[i] = ec._BrowserAction_text(ctx, field, obj)
+		case "timestamp":
+			out.Values[i] = ec._BrowserAction_timestamp(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var dailyFlowsStatsImplementors = []string{"DailyFlowsStats"}
 
 func (ec *executionContext) _DailyFlowsStats(ctx context.Context, sel ast.SelectionSet, obj *model.DailyFlowsStats) graphql.Marshaler {
@@ -37642,6 +38326,8 @@ func (ec *executionContext) _DefaultProvidersConfig(ctx context.Context, sel ast
 			out.Values[i] = ec._DefaultProvidersConfig_kimi(ctx, field, obj)
 		case "qwen":
 			out.Values[i] = ec._DefaultProvidersConfig_qwen(ctx, field, obj)
+		case "nvidiaNim":
+			out.Values[i] = ec._DefaultProvidersConfig_nvidiaNim(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -39229,6 +39915,8 @@ func (ec *executionContext) _ProvidersModelsList(ctx context.Context, sel ast.Se
 			out.Values[i] = ec._ProvidersModelsList_kimi(ctx, field, obj)
 		case "qwen":
 			out.Values[i] = ec._ProvidersModelsList_qwen(ctx, field, obj)
+		case "nvidiaNim":
+			out.Values[i] = ec._ProvidersModelsList_nvidiaNim(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -39310,6 +39998,11 @@ func (ec *executionContext) _ProvidersReadinessStatus(ctx context.Context, sel a
 			}
 		case "qwen":
 			out.Values[i] = ec._ProvidersReadinessStatus_qwen(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nvidiaNim":
+			out.Values[i] = ec._ProvidersReadinessStatus_nvidiaNim(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -40573,6 +41266,8 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 		return ec._Subscription_flowFileDeleted(ctx, fields[0])
 	case "screenshotAdded":
 		return ec._Subscription_screenshotAdded(ctx, fields[0])
+	case "browserActionAdded":
+		return ec._Subscription_browserActionAdded(ctx, fields[0])
 	case "terminalLogAdded":
 		return ec._Subscription_terminalLogAdded(ctx, fields[0])
 	case "messageLogAdded":
@@ -42305,6 +43000,20 @@ func (ec *executionContext) marshalNBoolean2bool(ctx context.Context, sel ast.Se
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNBrowserAction2pentagiᚋpkgᚋgraphᚋmodelᚐBrowserAction(ctx context.Context, sel ast.SelectionSet, v model.BrowserAction) graphql.Marshaler {
+	return ec._BrowserAction(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNBrowserAction2ᚖpentagiᚋpkgᚋgraphᚋmodelᚐBrowserAction(ctx context.Context, sel ast.SelectionSet, v *model.BrowserAction) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._BrowserAction(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNCreateAPITokenInput2pentagiᚋpkgᚋgraphᚋmodelᚐCreateAPITokenInput(ctx context.Context, v interface{}) (model.CreateAPITokenInput, error) {

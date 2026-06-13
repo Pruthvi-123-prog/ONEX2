@@ -2625,6 +2625,16 @@ func (r *subscriptionResolver) ScreenshotAdded(ctx context.Context, flowID int64
 	return r.Subscriptions.NewFlowSubscriber(uid, flowID).ScreenshotAdded(ctx)
 }
 
+// BrowserActionAdded is the resolver for the browserActionAdded field.
+func (r *subscriptionResolver) BrowserActionAdded(ctx context.Context, flowID int64) (<-chan *model.BrowserAction, error) {
+	uid, err := validatePermissionWithFlowID(ctx, "screenshots.subscribe", flowID, r.DB)
+	if err != nil {
+		return nil, err
+	}
+
+	return r.Subscriptions.NewFlowSubscriber(uid, flowID).BrowserActionAdded(ctx)
+}
+
 // TerminalLogAdded is the resolver for the terminalLogAdded field.
 func (r *subscriptionResolver) TerminalLogAdded(ctx context.Context, flowID int64) (<-chan *model.TerminalLog, error) {
 	uid, err := validatePermissionWithFlowID(ctx, "termlogs.subscribe", flowID, r.DB)

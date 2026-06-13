@@ -137,6 +137,18 @@ type AssistantLog struct {
 	CreatedAt    time.Time      `json:"createdAt"`
 }
 
+// BrowserAction is a single live action taken by the vision-grounded browser loop.
+// It is emitted just BEFORE the action executes so the Live Browser panel can
+// animate the cursor moving to the target and then performing the action.
+type BrowserAction struct {
+	FlowID    int64     `json:"flowId"`
+	Type      string    `json:"type"`
+	X         int       `json:"x"`
+	Y         int       `json:"y"`
+	Text      *string   `json:"text,omitempty"`
+	Timestamp time.Time `json:"timestamp"`
+}
+
 type CreateAPITokenInput struct {
 	Name *string `json:"name,omitempty"`
 	TTL  int     `json:"ttl"`

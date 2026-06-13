@@ -1,3 +1,4 @@
+import { MockedProvider } from '@apollo/client/testing/react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,10 +43,12 @@ describe('LiveBrowserView', () => {
         vi.stubGlobal('fetch', fetchMock);
 
         render(
-            <LiveBrowserView
-                flowId="9"
-                isActive={false}
-            />,
+            <MockedProvider>
+                <LiveBrowserView
+                    flowId="9"
+                    isActive={false}
+                />
+            </MockedProvider>,
         );
 
         await waitFor(() => {

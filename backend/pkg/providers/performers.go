@@ -400,6 +400,7 @@ func (fp *flowProvider) performCoder(
 		Installer: installer,
 		Memorist:  memorist,
 		Searcher:  searcher,
+		Vision:    fp,
 		CodeResult: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			err := json.Unmarshal(args, &codeResult)
 			if err != nil {
@@ -485,6 +486,7 @@ func (fp *flowProvider) performInstaller(
 		Adviser:   adviser,
 		Memorist:  memorist,
 		Searcher:  searcher,
+		Vision:    fp,
 		MaintenanceResult: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			err := json.Unmarshal(args, &maintenanceResult)
 			if err != nil {
@@ -638,6 +640,7 @@ func (fp *flowProvider) performPentester(
 		Installer: installer,
 		Memorist:  memorist,
 		Searcher:  searcher,
+		Vision:    fp,
 		HackResult: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			err := json.Unmarshal(args, &hackResult)
 			if err != nil {

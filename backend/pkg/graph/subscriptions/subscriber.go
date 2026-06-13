@@ -88,6 +88,10 @@ func (s *flowSubscriber) ScreenshotAdded(ctx context.Context) (<-chan *model.Scr
 	return s.ctrl.screenshotAdded.Subscribe(ctx, s.flowID), nil
 }
 
+func (s *flowSubscriber) BrowserActionAdded(ctx context.Context) (<-chan *model.BrowserAction, error) {
+	return s.ctrl.browserActionAdded.Subscribe(ctx, s.flowID), nil
+}
+
 func (s *flowSubscriber) TerminalLogAdded(ctx context.Context) (<-chan *model.TerminalLog, error) {
 	return s.ctrl.terminalLogAdded.Subscribe(ctx, s.flowID), nil
 }

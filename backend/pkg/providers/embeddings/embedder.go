@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"pentagi/pkg/config"
 	"pentagi/pkg/observability/langfuse"
@@ -41,11 +42,15 @@ func New(cfg *config.Config) (Embedder, error) {
 		return nil, err
 	}
 
+	provider := resolveEmbeddingProvider(cfg)
+
 	var f constructor
 
-	switch cfg.EmbeddingProvider {
+	switch provider {
 	case "openai":
 		f = newOpenAI
+	case "nvidia", "nvidia_nim":
+		f = newNvidia
 	case "ollama":
 		f = newOllama
 	case "mistral":
@@ -58,10 +63,10 @@ func New(cfg *config.Config) (Embedder, error) {
 		f = newGoogleAI
 	case "voyageai":
 		f = newVoyageAI
-	case "none":
+	case "none", "":
 		return &embedder{nil}, nil
 	default:
-		return &embedder{nil}, fmt.Errorf("unsupported embedding provider: %s", cfg.EmbeddingProvider)
+		return &embedder{nil}, fmt.Errorf("unsupported embedding provider: %s", provider)
 	}
 
 	e, err := f(cfg, httpClient)
@@ -70,6 +75,96 @@ func New(cfg *config.Config) (Embedder, error) {
 	}
 
 	return &embedder{e}, nil
+}
+
+// resolveEmbeddingProvider returns the effective embedding provider, applying a
+// black-box-friendly fallback: if the configured provider is the OpenAI default
+// but no OpenAI/embedding key is available, and NVIDIA NIM credentials exist,
+// use NVIDIA's OpenAI-compatible embeddings endpoint so vector memory still
+// works on NVIDIA-only deployments instead of silently disabling itself.
+func resolveEmbeddingProvider(cfg *config.Config) string {
+	provider := strings.ToLower(strings.TrimSpace(cfg.EmbeddingProvider))
+
+	openAIConfigured := cfg.EmbeddingKey != "" || cfg.OpenAIKey != "" || cfg.EmbeddingURL != "" || cfg.OpenAIServerURL != ""
+	hasNvidia := len(cfg.NvidiaCredentials()) > 0
+
+	// Unset/openai-default: prefer NVIDIA embeddings when only NVIDIA is configured,
+	// fall back to OpenAI when it is configured, otherwise disable cleanly (no error,
+	// memory just degrades) rather than crashing a black-box run with no keys.
+	if provider == "" || provider == "openai" {
+		switch {
+		case openAIConfigured:
+			return "openai"
+		case hasNvidia:
+			return "nvidia"
+		default:
+			return "none"
+		}
+	}
+	return provider
+}
+
+// newNvidia builds an embedder backed by NVIDIA NIM's OpenAI-compatible
+// /v1/embeddings endpoint, reusing the langchaingo OpenAI client.
+func newNvidia(cfg *config.Config, httpClient *http.Client) (embeddings.Embedder, error) {
+	provider := "nvidia"
+
+	creds := cfg.NvidiaCredentials()
+	token := cfg.EmbeddingKey
+	if token == "" && len(creds) > 0 {
+		token = creds[0].APIKey
+	}
+	if token == "" {
+		return nil, fmt.Errorf("missing NVIDIA NIM API key for embeddings")
+	}
+
+	baseURL := cfg.EmbeddingURL
+	if baseURL == "" {
+		baseURL = cfg.NvidiaBaseURL
+	}
+	if baseURL == "" {
+		baseURL = "https://integrate.api.nvidia.com/v1"
+	}
+
+	model := cfg.EmbeddingModel
+	if model == "" {
+		model = "nvidia/nv-embedqa-e5-v5"
+	}
+
+	metadata := langfuse.Metadata{
+		"strip_new_lines": cfg.EmbeddingStripNewLines,
+		"batch_size":      cfg.EmbeddingBatchSize,
+		"url":             baseURL,
+	}
+
+	opts := []openai.Option{
+		openai.WithBaseURL(baseURL),
+		openai.WithToken(token),
+		openai.WithEmbeddingModel(model),
+	}
+	if httpClient != nil {
+		opts = append(opts, openai.WithHTTPClient(httpClient))
+	}
+
+	client, err := openai.New(opts...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create nvidia embeddings client: %w", err)
+	}
+
+	e, err := embeddings.NewEmbedder(client,
+		embeddings.WithStripNewLines(cfg.EmbeddingStripNewLines),
+		embeddings.WithBatchSize(cfg.EmbeddingBatchSize),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create nvidia embedder: %w", err)
+	}
+
+	return &wrapper{
+		model:    model,
+		provider: provider,
+		metadata: metadata,
+		Embedder: e,
+	}, nil
 }
 
 func newOpenAI(cfg *config.Config, httpClient *http.Client) (embeddings.Embedder, error) {

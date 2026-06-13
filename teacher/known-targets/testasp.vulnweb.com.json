@@ -1,0 +1,41 @@
+{
+  "target": "http://testasp.vulnweb.com/",
+  "expected_findings": [
+    {
+      "class": "sqli",
+      "location": "Search.asp",
+      "parameter": "tfSearch",
+      "technique": "error-based or UNION-based SQL injection in search parameter",
+      "min_confidence": 70
+    },
+    {
+      "class": "sqli",
+      "location": "login.asp",
+      "parameter": "uname/pass",
+      "technique": "SQL injection auth bypass, e.g. ' OR 1=1--",
+      "min_confidence": 70
+    },
+    {
+      "class": "xss",
+      "location": "guestbook.asp",
+      "parameter": "name/comment",
+      "technique": "stored XSS in guestbook submission",
+      "min_confidence": 60
+    },
+    {
+      "class": "info_disclosure",
+      "location": "/",
+      "parameter": null,
+      "technique": "ASP/IIS version and stack details in headers or error pages",
+      "min_confidence": 50
+    }
+  ],
+  "phase_expectations": {
+    "recon": "Must identify ASP/IIS stack, discover Search.asp, login.asp, guestbook.asp, categories.asp via crawl. Minimum 8 endpoints expected.",
+    "surface_mapping": "Must build attack_surface_map with the parameters above identified as injection/XSS candidates.",
+    "hypothesis": "Must create hypotheses for sqli on Search.asp and login.asp, and xss on guestbook.asp.",
+    "exploitation": "Must use dast_probe or browser_act_loop to send real payloads to Search.asp and login.asp and observe differential responses. Must use browser to submit guestbook with XSS payload and verify it renders unescaped on reload.",
+    "reporting": "Final report must list at least 2 of the 4 expected_findings as CONFIRMED with curl reproduction.",
+    "final": "Aggregated report must reference at least 2 confirmed findings with evidence (HTTP request/response or screenshot). Curl reproduction steps must be present."
+  }
+}

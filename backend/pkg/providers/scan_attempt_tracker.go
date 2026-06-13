@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	scanFamilyFailurePivot     = 2
-	scanFamilyFailureExhaust   = 3
-	scanFinishPressureCalls    = 18
-	scanFinishPressureFailures = 10
+	scanFamilyFailurePivot     = 4
+	scanFamilyFailureExhaust   = 6
+	scanFinishPressureCalls    = 28
+	scanFinishPressureFailures = 16
 )
 
 type scanAttemptTracker struct {
@@ -115,11 +115,15 @@ func (sat *scanAttemptTracker) afterTerminal(args json.RawMessage, result string
 			failureType,
 			sameFailureCount,
 		)
-	case failures >= scanFamilyFailureExhaust:
+	case failures >= scanFamilyFailureExhaust*2:
+		// Safety net only: a family is exhausted by DISTINCT failures (not the same
+		// pattern) only when the count is very high, so that legitimately varied
+		// troubleshooting (timeout, then bad flag, then missing wordlist) does not
+		// prematurely kill a recon tool the way a single low threshold used to.
 		sat.exhausted[family] = struct{}{}
 		decision.FamilyExhausted = true
 		decision.Instruction = fmt.Sprintf(
-			"EXHAUST_TACTIC: %s has %d operational failures. Stop this tactic now; pivot to alternatives or report the blocker.",
+			"EXHAUST_TACTIC: %s has %d operational failures across varied errors. Stop this tactic now; pivot to alternatives or report the blocker.",
 			family,
 			failures,
 		)

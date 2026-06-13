@@ -235,7 +235,7 @@ type Config struct {
 	// === Startup Planning Timeouts ===
 	TaskTitleTimeout         int `env:"TASK_TITLE_TIMEOUT" envDefault:"45"`
 	SubtaskGenerationTimeout int `env:"SUBTASK_GENERATION_TIMEOUT" envDefault:"600"`
-	SubtaskRefinementTimeout int `env:"SUBTASK_REFINEMENT_TIMEOUT" envDefault:"120"`
+	SubtaskRefinementTimeout int `env:"SUBTASK_REFINEMENT_TIMEOUT" envDefault:"60"`
 
 	// === Observability: OpenTelemetry Collector ===
 	TelemetryEndpoint string `env:"OTEL_HOST"`
@@ -257,8 +257,9 @@ type Config struct {
 	ExecutionMonitorTotalToolLimit int  `env:"EXECUTION_MONITOR_TOTAL_TOOL_LIMIT" envDefault:"10"`
 
 	// === Agent Tool Execution Limits ===
-	MaxGeneralAgentToolCalls int `env:"MAX_GENERAL_AGENT_TOOL_CALLS" envDefault:"100"`
-	MaxLimitedAgentToolCalls int `env:"MAX_LIMITED_AGENT_TOOL_CALLS" envDefault:"20"`
+	MaxGeneralAgentToolCalls int     `env:"MAX_GENERAL_AGENT_TOOL_CALLS" envDefault:"100"`
+	MaxLimitedAgentToolCalls int     `env:"MAX_LIMITED_AGENT_TOOL_CALLS" envDefault:"20"`
+	FlowLLMUsageCapUSD       float64 `env:"FLOW_LLM_USAGE_CAP_USD" envDefault:"0"`
 
 	// === Agent Planning Phase Configuration ===
 	AgentPlanningStepEnabled bool `env:"AGENT_PLANNING_STEP_ENABLED" envDefault:"false"`

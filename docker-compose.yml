@@ -61,6 +61,7 @@ services:
         condition: service_started
     environment:
       - DEBUG=${DEBUG:-false}
+      - AUTH_DISABLED=${AUTH_DISABLED:-true}
       - DOCKER_GID=998
       - CORS_ORIGINS=${CORS_ORIGINS:-}
       - COOKIE_SIGNING_SALT=${COOKIE_SIGNING_SALT:-}

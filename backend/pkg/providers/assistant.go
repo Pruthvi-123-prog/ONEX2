@@ -219,6 +219,7 @@ func (ap *assistantProvider) PerformAgentChain(ctx context.Context) error {
 		Searcher:    searcher,
 		Summarizer:  ap.fp.GetSummarizeResultHandler(nil, nil),
 		FlowManager: ap.buildFlowManagerHandlers(),
+		Vision:      &ap.fp,
 	}
 
 	executor, err := ap.fp.Executor().GetAssistantExecutor(cfg)

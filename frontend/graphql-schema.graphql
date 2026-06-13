@@ -1222,6 +1222,17 @@ subscription screenshotAdded($flowId: ID!) {
     }
 }
 
+subscription browserActionAdded($flowId: ID!) {
+    browserActionAdded(flowId: $flowId) {
+        flowId
+        type
+        x
+        y
+        text
+        timestamp
+    }
+}
+
 subscription agentLogAdded($flowId: ID!) {
     agentLogAdded(flowId: $flowId) {
         ...agentLogFragment

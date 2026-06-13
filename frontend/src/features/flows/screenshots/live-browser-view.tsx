@@ -2,8 +2,21 @@ import { Loader2, Monitor, MonitorX, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { useBrowserActionAddedSubscription } from '@/graphql/types';
 import { cn } from '@/lib/utils';
 import { baseUrl } from '@/models/api';
+
+interface ApiErrorEnvelope {
+    code?: string;
+    error?: string;
+    msg?: string;
+    status: 'error';
+}
+
+interface ApiSuccessEnvelope<T> {
+    data: T;
+    status: 'success';
+}
 
 interface BrowserCursor {
     x: number;
@@ -22,16 +35,9 @@ interface BrowserViewPayload {
     url?: string;
 }
 
-interface ApiSuccessEnvelope<T> {
-    data: T;
-    status: 'success';
-}
-
-interface ApiErrorEnvelope {
-    code?: string;
-    error?: string;
-    msg?: string;
-    status: 'error';
+interface LiveAction {
+    label: string;
+    type: string;
 }
 
 interface LiveBrowserViewProps {
@@ -39,44 +45,62 @@ interface LiveBrowserViewProps {
     isActive?: boolean;
 }
 
+/** Formats a live browser action into a short badge label. */
+function formatLiveAction(action: { text: null | string; type: string; x: number; y: number }): string {
+    switch (action.type) {
+        case 'click':
+            return `click (${action.x}, ${action.y})`;
+        case 'navigate':
+            return action.text ? `navigate ${action.text}` : 'navigate';
+        case 'scroll':
+            return action.text ? `scroll ${action.text}` : 'scroll';
+        case 'type':
+            return action.text ? `type "${action.text}"` : 'type';
+        default:
+            return action.type;
+    }
+}
+
 const VIEWPORT_W = 1280;
 const VIEWPORT_H = 720;
 const POLL_INTERVAL_MS = 1800;
 
-async function requestBrowserPayload<T>(url: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(url, {
-        credentials: 'include',
-        ...init,
-    });
-
-    const json = (await response.json()) as ApiErrorEnvelope | ApiSuccessEnvelope<T> | T;
-
-    if (!response.ok) {
-        if (typeof json === 'object' && json !== null && 'status' in json && json.status === 'error') {
-            throw new Error(json.error ?? json.msg ?? `HTTP ${response.status}`);
-        }
-
-        throw new Error(`HTTP ${response.status}`);
-    }
-
-    if (typeof json === 'object' && json !== null && 'status' in json && json.status === 'success') {
-        return json.data;
-    }
-
-    return json as T;
-}
-
 export function LiveBrowserView({ flowId, isActive = true }: LiveBrowserViewProps) {
     const [data, setData] = useState<BrowserViewPayload | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<null | string>(null);
     const [connected, setConnected] = useState(false);
     const [fadeKey, setFadeKey] = useState(0);
     const [hasFetchedOnce, setHasFetchedOnce] = useState(false);
-    const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const intervalRef = useRef<null | ReturnType<typeof setInterval>>(null);
     const prevUrlRef = useRef('');
     const lastGoodPayloadRef = useRef<BrowserViewPayload | null>(null);
     const autoReinitUsedRef = useRef(false);
+
+    // Live action telegraphing: the browser_act_loop emits a browser_action event
+    // BEFORE executing each step, so we move the cursor to the target ahead of the
+    // next screenshot poll and surface what the agent is about to do.
+    const [liveCursor, setLiveCursor] = useState<BrowserCursor | null>(null);
+    const [liveAction, setLiveAction] = useState<LiveAction | null>(null);
+
+    useBrowserActionAddedSubscription({
+        onData: ({ data }) => {
+            const action = data.data?.browserActionAdded;
+
+            if (!action) {
+                return;
+            }
+
+            setLiveAction({ label: formatLiveAction(action), type: action.type });
+
+            // Only click carries meaningful viewport coordinates worth animating to.
+            if (action.type === 'click' && (action.x !== 0 || action.y !== 0)) {
+                setLiveCursor({ x: action.x, y: action.y });
+            }
+        },
+        skip: !isActive,
+        variables: { flowId: String(flowId) },
+    });
 
     const ensureSession = useCallback(async () => {
         return requestBrowserPayload<BrowserViewPayload>(`${baseUrl}/flows/${flowId}/browser/session`, {
@@ -122,6 +146,7 @@ export function LiveBrowserView({ flowId, isActive = true }: LiveBrowserViewProp
 
                 if (!state.connected) {
                     applyPayload(state);
+
                     return;
                 }
 
@@ -166,6 +191,8 @@ export function LiveBrowserView({ flowId, isActive = true }: LiveBrowserViewProp
         prevUrlRef.current = '';
         lastGoodPayloadRef.current = null;
         autoReinitUsedRef.current = false;
+        setLiveCursor(null);
+        setLiveAction(null);
     }, [flowId]);
 
     useEffect(() => {
@@ -236,10 +263,13 @@ export function LiveBrowserView({ flowId, isActive = true }: LiveBrowserViewProp
     }
 
     const viewData = data ?? lastGoodPayloadRef.current;
+    // Prefer the live action cursor (telegraphed before the action runs) over the
+    // cursor reported by the polled screenshot state.
+    const effectiveCursor = liveCursor ?? viewData?.cursor;
     const cursorLeft =
-        viewData?.cursor !== undefined ? `${((viewData.cursor.x / VIEWPORT_W) * 100).toFixed(2)}%` : undefined;
+        effectiveCursor !== undefined ? `${((effectiveCursor.x / VIEWPORT_W) * 100).toFixed(2)}%` : undefined;
     const cursorTop =
-        viewData?.cursor !== undefined ? `${((viewData.cursor.y / VIEWPORT_H) * 100).toFixed(2)}%` : undefined;
+        effectiveCursor !== undefined ? `${((effectiveCursor.y / VIEWPORT_H) * 100).toFixed(2)}%` : undefined;
 
     return (
         <div className="flex h-full flex-col overflow-hidden">
@@ -287,13 +317,13 @@ export function LiveBrowserView({ flowId, isActive = true }: LiveBrowserViewProp
             <div className="relative flex-1 overflow-hidden">
                 {viewData?.screenshot ? (
                     <img
-                        key={fadeKey}
                         alt="Live browser view"
                         className={cn(
                             'absolute inset-0 h-full w-full object-cover object-top',
                             'transition-opacity duration-300 ease-in-out',
                             loading ? 'opacity-70' : 'opacity-100',
                         )}
+                        key={fadeKey}
                         src={`data:image/png;base64,${viewData.screenshot}`}
                     />
                 ) : (
@@ -308,7 +338,14 @@ export function LiveBrowserView({ flowId, isActive = true }: LiveBrowserViewProp
                     </div>
                 )}
 
-                {cursorLeft && cursorTop && viewData?.cursor && (
+                {liveAction && (
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5 rounded-md bg-blue-600/85 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm backdrop-blur">
+                        <span className="size-1.5 animate-pulse rounded-full bg-white" />
+                        {liveAction.label}
+                    </div>
+                )}
+
+                {cursorLeft && cursorTop && effectiveCursor && (
                     <div
                         className="pointer-events-none absolute transition-all duration-200 ease-out"
                         style={{ left: cursorLeft, top: cursorTop, transform: 'translate(-2px, -2px)' }}
@@ -335,6 +372,29 @@ export function LiveBrowserView({ flowId, isActive = true }: LiveBrowserViewProp
             </div>
         </div>
     );
+}
+
+async function requestBrowserPayload<T>(url: string, init?: RequestInit): Promise<T> {
+    const response = await fetch(url, {
+        credentials: 'include',
+        ...init,
+    });
+
+    const json = (await response.json()) as ApiErrorEnvelope | ApiSuccessEnvelope<T> | T;
+
+    if (!response.ok) {
+        if (typeof json === 'object' && json !== null && 'status' in json && json.status === 'error') {
+            throw new Error(json.error ?? json.msg ?? `HTTP ${response.status}`);
+        }
+
+        throw new Error(`HTTP ${response.status}`);
+    }
+
+    if (typeof json === 'object' && json !== null && 'status' in json && json.status === 'success') {
+        return json.data;
+    }
+
+    return json as T;
 }
 
 export default LiveBrowserView;

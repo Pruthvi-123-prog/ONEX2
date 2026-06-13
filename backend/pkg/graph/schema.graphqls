@@ -363,6 +363,20 @@ type Screenshot {
   createdAt: Time!
 }
 
+"""
+BrowserAction is a single live action taken by the vision-grounded browser loop.
+It is emitted just BEFORE the action executes so the Live Browser panel can
+animate the cursor moving to the target and then performing the action.
+"""
+type BrowserAction {
+  flowId: ID!
+  type: String!
+  x: Int!
+  y: Int!
+  text: String
+  timestamp: Time!
+}
+
 type FlowFile {
   id: String!
   name: String!
@@ -1077,6 +1091,7 @@ type Subscription {
 
   # Log events
   screenshotAdded(flowId: ID!): Screenshot!
+  browserActionAdded(flowId: ID!): BrowserAction!
   terminalLogAdded(flowId: ID!): TerminalLog!
   messageLogAdded(flowId: ID!): MessageLog!
   messageLogUpdated(flowId: ID!): MessageLog!

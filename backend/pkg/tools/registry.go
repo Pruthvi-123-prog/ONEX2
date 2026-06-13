@@ -66,6 +66,7 @@ const (
 	BrowserTypeToolName       = "browser_type"
 	BrowserUploadToolName     = "browser_upload"
 	BrowserEvaluateToolName   = "browser_evaluate"
+	BrowserActLoopToolName    = "browser_act_loop"
 )
 
 type ToolType int
@@ -166,6 +167,7 @@ var toolsTypeMapping = map[string]ToolType{
 	BrowserTypeToolName:       EnvironmentToolType,
 	BrowserUploadToolName:     EnvironmentToolType,
 	BrowserEvaluateToolName:   SearchNetworkToolType,
+	BrowserActLoopToolName:    EnvironmentToolType,
 }
 
 var reflector = &jsonschema.Reflector{
@@ -632,6 +634,17 @@ var registryDefinitions = map[string]llms.FunctionDefinition{
 			"'document.querySelector(\"input[name=_token]\").value'.",
 		Parameters: reflector.Reflect(&BrowserInteractiveEvaluateAction{}),
 	},
+	BrowserActLoopToolName: {
+		Name: BrowserActLoopToolName,
+		Description: "Vision-grounded see-act-see browser loop. Give it a natural-language GOAL and it will " +
+			"autonomously screenshot the page, decide the next action with a vision model, and execute it " +
+			"(click/type/scroll/navigate), repeating until the goal is reached (max 25 steps). " +
+			"Use this for ANY multi-step UI task: logging in, filling and submitting forms, uploading files, " +
+			"navigating an application flow, or mapping the attack surface of a web UI. " +
+			"Prefer this over a single browser_navigate for anything interactive — one call drives the whole flow " +
+			"and returns a transcript of every action plus the final screenshot.",
+		Parameters: reflector.Reflect(&BrowserActLoopAction{}),
+	},
 }
 
 func getMessageType(name string) database.MsglogType {
@@ -642,7 +655,8 @@ func getMessageType(name string) database.MsglogType {
 		return database.MsglogTypeFile
 	case BrowserToolName,
 		BrowserNavigateToolName, BrowserScreenshotToolName, BrowserClickToolName,
-		BrowserTypeToolName, BrowserUploadToolName, BrowserEvaluateToolName:
+		BrowserTypeToolName, BrowserUploadToolName, BrowserEvaluateToolName,
+		BrowserActLoopToolName:
 		return database.MsglogTypeBrowser
 	case MemoristToolName, SearchToolName, GoogleToolName, DuckDuckGoToolName, TavilyToolName, TraversaalToolName,
 		PerplexityToolName, SearxngToolName, SploitusToolName,

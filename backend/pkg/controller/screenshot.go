@@ -12,6 +12,7 @@ import (
 type FlowScreenshotWorker interface {
 	PutScreenshot(ctx context.Context, name, url string, taskID, subtaskID *int64) (int64, error)
 	GetScreenshot(ctx context.Context, screenshotID int64) (database.Screenshot, error)
+	EmitBrowserAction(ctx context.Context, actionType string, x, y int, text string)
 }
 
 type flowScreenshotWorker struct {
@@ -50,6 +51,14 @@ func (sw *flowScreenshotWorker) PutScreenshot(ctx context.Context, name, url str
 	sw.pub.ScreenshotAdded(ctx, screenshot)
 
 	return screenshot.ID, nil
+}
+
+// EmitBrowserAction publishes a live browser action to the flow's subscribers so
+// the Live Browser panel can animate the cursor before the action executes. It
+// satisfies tools.BrowserActionEmitter via the ScreenshotProvider passed to the
+// browser tools.
+func (sw *flowScreenshotWorker) EmitBrowserAction(ctx context.Context, actionType string, x, y int, text string) {
+	sw.pub.BrowserActionAdded(ctx, actionType, x, y, text)
 }
 
 func (sw *flowScreenshotWorker) GetScreenshot(ctx context.Context, screenshotID int64) (database.Screenshot, error) {

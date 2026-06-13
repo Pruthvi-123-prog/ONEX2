@@ -202,10 +202,16 @@ func TerminalTacticFamily(command string) string {
 		return "nuclei_scan"
 	case strings.Contains(cmd, "sqlmap"):
 		return "sql_injection_probe"
-	case strings.Contains(cmd, "gobuster") || strings.Contains(cmd, "ffuf") ||
-		strings.Contains(cmd, "dirb") || strings.Contains(cmd, "dirsearch") ||
-		strings.Contains(cmd, "feroxbuster") || strings.Contains(cmd, "katana"):
-		return "directory_enum"
+	case strings.Contains(cmd, "gobuster"):
+		return "directory_enum_gobuster"
+	case strings.Contains(cmd, "ffuf"):
+		return "directory_enum_ffuf"
+	case strings.Contains(cmd, "feroxbuster"):
+		return "directory_enum_ferox"
+	case strings.Contains(cmd, "katana"):
+		return "directory_enum_katana"
+	case strings.Contains(cmd, "dirb") || strings.Contains(cmd, "dirsearch"):
+		return "directory_enum_dirb"
 	case strings.Contains(cmd, "sslscan") || strings.Contains(cmd, "testssl") ||
 		strings.Contains(cmd, "openssl s_client"):
 		return "tls_scan"
@@ -284,7 +290,11 @@ func ClassifyTerminalFailure(command, result string) string {
 }
 
 func TerminalRecommendedNextMethods(command, failureType string) []string {
-	switch TerminalTacticFamily(command) {
+	family := TerminalTacticFamily(command)
+	if strings.HasPrefix(family, "directory_enum") {
+		family = "directory_enum"
+	}
+	switch family {
 	case "nuclei_scan":
 		return []string{
 			"Stop guessing template filenames; use nuclei -u <url> -as -severity low,medium,high,critical.",

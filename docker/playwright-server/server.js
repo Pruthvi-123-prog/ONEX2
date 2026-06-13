@@ -435,6 +435,54 @@ app.post(
 );
 
 app.post(
+  '/session/:id/scroll',
+  wrapSession(
+    async (session, req) => {
+      const { dy, dx, direction } = req.body || {};
+
+      let deltaY = typeof dy === 'number' ? dy : null;
+      let deltaX = typeof dx === 'number' ? dx : 0;
+
+      // Allow a natural-language direction as an alternative to raw deltas.
+      if (deltaY === null && typeof direction === 'string') {
+        switch (direction.toLowerCase()) {
+          case 'up':
+            deltaY = -600;
+            break;
+          case 'down':
+            deltaY = 600;
+            break;
+          case 'top':
+            deltaY = -100000;
+            break;
+          case 'bottom':
+            deltaY = 100000;
+            break;
+          default:
+            deltaY = 600;
+        }
+      }
+
+      if (deltaY === null) {
+        deltaY = 600;
+      }
+
+      await session.page.mouse.wheel(deltaX, deltaY);
+      await session.page.waitForTimeout(400);
+      session.bootstrapped = currentURL(session) !== 'about:blank';
+      session.lastError = '';
+
+      const { base64, filename } = await captureScreenshot(session);
+      return buildPayload(session, {
+        screenshot: base64,
+        filename,
+      });
+    },
+    { createIfMissing: true },
+  ),
+);
+
+app.post(
   '/session/:id/upload',
   wrapSession(
     async (session, req) => {

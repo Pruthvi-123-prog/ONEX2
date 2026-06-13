@@ -487,3 +487,9 @@ type BrowserInteractiveEvaluateAction struct {
 	Expression string `json:"expression" jsonschema:"required" jsonschema_description:"JavaScript expression to evaluate in the current page context. Examples: 'document.cookie', 'document.querySelector(\"#csrf_token\").value', 'window.location.href'."`
 	Message    string `json:"message" jsonschema:"required,title=Browser evaluate message" jsonschema_description:"Engagement-log entry — 1-2 sentences describing what you are evaluating and what you expect to learn. Written in the engagement language declared by your system prompt."`
 }
+
+type BrowserActLoopAction struct {
+	Goal     string `json:"goal" jsonschema:"required" jsonschema_description:"Natural-language objective to accomplish in the browser, e.g. 'log in with username tester and password Test@1234 and reach the dashboard', 'find the file upload form and upload /tmp/shell.php', or 'map the attack surface by exploring every navigation link'."`
+	MaxSteps int    `json:"max_steps,omitempty" jsonschema_description:"Optional cap on see-act-see iterations. Default and hard maximum is 25."`
+	Message  string `json:"message" jsonschema:"required,title=Browser act-loop message" jsonschema_description:"Engagement-log entry — 1-2 sentences describing the goal you are pursuing and why. Written in the engagement language declared by your system prompt."`
+}

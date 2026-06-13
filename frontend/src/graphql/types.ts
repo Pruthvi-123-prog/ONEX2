@@ -1234,6 +1234,14 @@ export type ScreenshotAddedSubscriptionVariables = Exact<{
 
 export type ScreenshotAddedSubscription = { screenshotAdded: ScreenshotFragmentFragment };
 
+export type BrowserActionAddedSubscriptionVariables = Exact<{
+    flowId: string | number;
+}>;
+
+export type BrowserActionAddedSubscription = {
+    browserActionAdded: { flowId: string; type: string; x: number; y: number; text: string | null; timestamp: unknown };
+};
+
 export type AgentLogAddedSubscriptionVariables = Exact<{
     flowId: string | number;
 }>;
@@ -6398,6 +6406,50 @@ export function useScreenshotAddedSubscription(
 }
 export type ScreenshotAddedSubscriptionHookResult = ReturnType<typeof useScreenshotAddedSubscription>;
 export type ScreenshotAddedSubscriptionResult = ApolloReactCommon.SubscriptionResult<ScreenshotAddedSubscription>;
+export const BrowserActionAddedDocument = gql`
+    subscription browserActionAdded($flowId: ID!) {
+        browserActionAdded(flowId: $flowId) {
+            flowId
+            type
+            x
+            y
+            text
+            timestamp
+        }
+    }
+`;
+
+/**
+ * __useBrowserActionAddedSubscription__
+ *
+ * To run a query within a React component, call `useBrowserActionAddedSubscription` and pass it any options that fit your needs.
+ * When your component renders, `useBrowserActionAddedSubscription` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the subscription, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useBrowserActionAddedSubscription({
+ *   variables: {
+ *      flowId: // value for 'flowId'
+ *   },
+ * });
+ */
+export function useBrowserActionAddedSubscription(
+    baseOptions: ApolloReactHooks.SubscriptionHookOptions<
+        BrowserActionAddedSubscription,
+        BrowserActionAddedSubscriptionVariables
+    > &
+        ({ variables: BrowserActionAddedSubscriptionVariables; skip?: boolean } | { skip: boolean }),
+) {
+    const options = { ...defaultOptions, ...baseOptions };
+    return ApolloReactHooks.useSubscription<BrowserActionAddedSubscription, BrowserActionAddedSubscriptionVariables>(
+        BrowserActionAddedDocument,
+        options,
+    );
+}
+export type BrowserActionAddedSubscriptionHookResult = ReturnType<typeof useBrowserActionAddedSubscription>;
+export type BrowserActionAddedSubscriptionResult = ApolloReactCommon.SubscriptionResult<BrowserActionAddedSubscription>;
 export const AgentLogAddedDocument = gql`
     subscription agentLogAdded($flowId: ID!) {
         agentLogAdded(flowId: $flowId) {

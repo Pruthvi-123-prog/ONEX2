@@ -38,6 +38,18 @@ func NewInteractiveBrowserTool(
 	dataDir, playwrightURL string,
 	scp ScreenshotProvider,
 ) Tool {
+	return newInteractiveBrowser(flowID, taskID, subtaskID, dataDir, playwrightURL, scp)
+}
+
+// newInteractiveBrowser builds the concrete *interactiveBrowser so that other
+// tools in this package (e.g. browser_act_loop) can reuse its primitives and
+// screenshot-gallery persistence without going through the Tool interface.
+func newInteractiveBrowser(
+	flowID int64,
+	taskID, subtaskID *int64,
+	dataDir, playwrightURL string,
+	scp ScreenshotProvider,
+) *interactiveBrowser {
 	return &interactiveBrowser{
 		client:    flowbrowser.NewClient(playwrightURL),
 		flowID:    flowID,

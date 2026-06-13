@@ -202,6 +202,55 @@ func (fp *flowProvider) webCapabilityProfile(opt pconfig.ProviderOptionsType) we
 	return profile
 }
 
+// CallVision implements the tools.VisionCaller interface so the browser_act_loop
+// tool can ask a vision-capable model about a screenshot without importing the
+// providers package. optionType selects the model slot (e.g. "pentester"); an
+// empty value falls back to the pentester slot. imageBase64 is a raw base64 PNG
+// (no data: prefix) which is wrapped as a data URI for the multimodal call. If
+// the configured model is not multimodal the underlying call returns an error,
+// which the act-loop handles gracefully.
+func (fp *flowProvider) CallVision(
+	ctx context.Context,
+	optionType, systemPrompt, userPrompt, imageBase64 string,
+) (string, error) {
+	if fp.Provider == nil {
+		return "", fmt.Errorf("vision call unavailable: provider not configured")
+	}
+
+	opt := pconfig.ProviderOptionsType(strings.TrimSpace(optionType))
+	if opt == "" {
+		opt = pconfig.OptionsTypePentester
+	}
+
+	dataURI := "data:image/png;base64," + imageBase64
+	chain := []llms.MessageContent{
+		llms.TextParts(llms.ChatMessageTypeSystem, systemPrompt),
+		{
+			Role: llms.ChatMessageTypeHuman,
+			Parts: []llms.ContentPart{
+				llms.TextPart(userPrompt),
+				llms.ImageURLPart(dataURI),
+			},
+		},
+	}
+
+	resp, err := fp.CallEx(ctx, opt, chain, nil)
+	if err != nil {
+		return "", err
+	}
+	if resp == nil || len(resp.Choices) == 0 {
+		return "", fmt.Errorf("vision call returned no choices")
+	}
+
+	var parts []string
+	for _, choice := range resp.Choices {
+		if choice.Content != "" {
+			parts = append(parts, choice.Content)
+		}
+	}
+	return strings.Join(parts, "\n"), nil
+}
+
 func (fp *flowProvider) SetAgentLogProvider(agentLog tools.AgentLogProvider) {
 	fp.mx.Lock()
 	defer fp.mx.Unlock()
@@ -304,6 +353,59 @@ func (fp *flowProvider) ToolCallIDTemplate() string {
 	defer fp.mx.RUnlock()
 
 	return fp.tcIDTemplate
+}
+
+func (fp *flowProvider) CallEx(
+	ctx context.Context,
+	opt pconfig.ProviderOptionsType,
+	chain []llms.MessageContent,
+	streamCb streaming.Callback,
+) (*llms.ContentResponse, error) {
+	if err := fp.enforceFlowUsageCap(ctx); err != nil {
+		return nil, err
+	}
+
+	return fp.Provider.CallEx(ctx, opt, chain, streamCb)
+}
+
+func (fp *flowProvider) CallWithTools(
+	ctx context.Context,
+	opt pconfig.ProviderOptionsType,
+	chain []llms.MessageContent,
+	tools []llms.Tool,
+	streamCb streaming.Callback,
+) (*llms.ContentResponse, error) {
+	if err := fp.enforceFlowUsageCap(ctx); err != nil {
+		return nil, err
+	}
+
+	return fp.Provider.CallWithTools(ctx, opt, chain, tools, streamCb)
+}
+
+func (fp *flowProvider) enforceFlowUsageCap(ctx context.Context) error {
+	if fp.cfg == nil || fp.cfg.FlowLLMUsageCapUSD <= 0 || fp.db == nil || fp.flowID <= 0 {
+		return nil
+	}
+
+	stats, err := fp.db.GetFlowUsageStats(ctx, fp.flowID)
+	if err != nil {
+		return fmt.Errorf("failed to check flow API usage cap: %w", err)
+	}
+
+	totalCost := stats.TotalUsageCostIn + stats.TotalUsageCostOut
+	if !flowUsageCapReached(totalCost, fp.cfg.FlowLLMUsageCapUSD) {
+		return nil
+	}
+
+	return fmt.Errorf(
+		"flow API usage cap reached: current usage $%.4f exceeds limit $%.4f",
+		totalCost,
+		fp.cfg.FlowLLMUsageCapUSD,
+	)
+}
+
+func flowUsageCapReached(totalCost, cap float64) bool {
+	return cap > 0 && totalCost >= cap
 }
 
 func (fp *flowProvider) Embedder() embeddings.Embedder {

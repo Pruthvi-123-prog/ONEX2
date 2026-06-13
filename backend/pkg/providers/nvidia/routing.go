@@ -71,7 +71,12 @@ type routeRuntimeState struct {
 	lastDecisions map[ModelClass]RouteDecision
 	qualifying    map[string]bool
 	lastQualified map[string]time.Time
-	policy        RoutingPolicy
+	// unavailable holds models that returned a definitive "model not found / not
+	// usable for this request" error (HTTP 404 / 422 / "not a multimodal model").
+	// They are excluded from all future candidate lists for the session so the
+	// router never re-picks a model the account cannot actually call.
+	unavailable map[string]struct{}
+	policy      RoutingPolicy
 }
 
 type routeConfig struct {
@@ -242,7 +247,23 @@ func isLikelyUtilityModel(model string) bool {
 		return false
 	}
 
-	if strings.Contains(name, "8b") {
+	// Require an explicit text-instruct/chat signal in addition to the small-size
+	// hint. A bare "8b" match is too broad — it swept in non-text small models
+	// (e.g. adept/fuyu-8b) that then 400/404 on plain text summary calls.
+	hasInstructSignal := strings.Contains(name, "instruct") ||
+		strings.Contains(name, "nemotron") ||
+		strings.Contains(name, "chat") ||
+		strings.Contains(name, "llama") ||
+		strings.Contains(name, "mistral") ||
+		strings.Contains(name, "qwen") ||
+		strings.Contains(name, "granite") ||
+		strings.Contains(name, "gemma") ||
+		strings.Contains(name, "phi")
+	if !hasInstructSignal {
+		return false
+	}
+
+	if strings.Contains(name, "8b") || strings.Contains(name, "7b") || strings.Contains(name, "9b") {
 		return true
 	}
 

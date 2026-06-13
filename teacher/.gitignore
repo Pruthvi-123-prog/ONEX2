@@ -1,0 +1,4 @@
+# Teacher — secrets and runtime files
+config.json
+state.json
+logs/

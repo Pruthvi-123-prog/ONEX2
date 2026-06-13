@@ -333,9 +333,13 @@ func executeWithRouting[T any](ctx context.Context, p *nvidiaProvider, opt pconf
 		}
 
 		p.pool.recordModelFailure(model, err)
-		lastErr = err
 		if !isRetryableRouteError(err) || idx == len(decision.Candidates)-1 {
 			return zero, err
+		}
+		select {
+		case <-time.After(p.pool.backoffDelay(idx + 1)):
+		case <-ctx.Done():
+			return zero, fmt.Errorf("context canceled while waiting for NVIDIA route retry: %w", ctx.Err())
 		}
 		logger.WithFields(logrus.Fields{
 			"candidate_index": idx,
@@ -370,6 +374,13 @@ func isRetryableRouteError(err error) bool {
 		strings.Contains(strings.ToLower(err.Error()), "bad gateway") ||
 		strings.Contains(strings.ToLower(err.Error()), "transport request failed") ||
 		strings.Contains(strings.ToLower(err.Error()), "context canceled while waiting for retry") {
+		return true
+	}
+	// A model the account cannot call (404/422/modality mismatch) is not a
+	// transient error, but we still want to ADVANCE to the next route candidate
+	// rather than fail the whole call — the offending model is quarantined in
+	// recordModelFailure so it won't be re-selected.
+	if isModelUnavailableError(strings.ToLower(err.Error())) {
 		return true
 	}
 	return false
@@ -559,6 +570,7 @@ func isLikelyChatModel(model string) bool {
 
 	blockedFragments := []string{
 		"embed",
+		"embedqa",
 		"bge-",
 		"bge_",
 		"rerank",
@@ -571,6 +583,7 @@ func isLikelyChatModel(model string) bool {
 		"-vl",
 		"gliner",
 		"nvclip",
+		"clip",
 		"neva",
 		"cosmos",
 		"vila",
@@ -579,6 +592,20 @@ func isLikelyChatModel(model string) bool {
 		"pii",
 		"segmentation",
 		"detection",
+		// vision / multimodal model families that do NOT advertise "vision" in
+		// their identifier and therefore slipped through (e.g. adept/fuyu-8b was
+		// being routed to text-only "utility" calls and returning HTTP 400/404).
+		"fuyu",
+		"adept/",
+		"kosmos",
+		"paligemma",
+		"florence",
+		"phi-3.5-vision",
+		"phi-3-vision",
+		"ocr",
+		"layout",
+		"donut",
+		"nemoretriever",
 	}
 	for _, fragment := range blockedFragments {
 		if strings.Contains(name, fragment) {

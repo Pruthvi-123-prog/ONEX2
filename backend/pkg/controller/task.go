@@ -555,8 +555,12 @@ func (tw *taskWorker) Run(ctx context.Context) error {
 			if errors.Is(err, context.Canceled) {
 				ctx = context.Background()
 			}
-			_ = tw.SetStatus(ctx, database.TaskStatusWaiting)
-			return fmt.Errorf("failed to refine subtasks list for the task %d: %w", tw.taskCtx.TaskID, err)
+			// Refinement is a best-effort optimization of the already-persisted
+			// subtask queue produced by the generator. A refiner failure (e.g. an
+			// LLM timeout or route exhaustion) must NOT abort the whole task — we
+			// log it and continue with the existing planned subtasks.
+			logrus.WithContext(ctx).WithError(err).
+				Warnf("subtask refinement failed for task %d; continuing with existing planned subtasks", tw.taskCtx.TaskID)
 		}
 	}
 

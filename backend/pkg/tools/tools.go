@@ -251,6 +251,7 @@ type AssistantExecutorConfig struct {
 	Searcher    ExecutorHandler
 	Summarizer  SummarizeHandler
 	FlowManager FlowManagerHandlers
+	Vision      VisionCaller
 }
 
 // FlowManagerHandlers holds optional callbacks for automation flow control.
@@ -283,6 +284,7 @@ type InstallerExecutorConfig struct {
 	Searcher          ExecutorHandler
 	MaintenanceResult ExecutorHandler
 	Summarizer        SummarizeHandler
+	Vision            VisionCaller
 }
 
 type CoderExecutorConfig struct {
@@ -294,6 +296,7 @@ type CoderExecutorConfig struct {
 	Searcher   ExecutorHandler
 	CodeResult ExecutorHandler
 	Summarizer SummarizeHandler
+	Vision     VisionCaller
 }
 
 type PentesterExecutorConfig struct {
@@ -306,6 +309,7 @@ type PentesterExecutorConfig struct {
 	Searcher   ExecutorHandler
 	HackResult ExecutorHandler
 	Summarizer SummarizeHandler
+	Vision     VisionCaller
 }
 
 type SearcherExecutorConfig struct {
@@ -979,6 +983,18 @@ func (fte *flowToolsExecutor) GetAssistantExecutor(cfg AssistantExecutorConfig) 
 		handlers[BrowserUploadToolName]     = ibrowser.Handle
 		handlers[BrowserEvaluateToolName]   = ibrowser.Handle
 	}
+
+	actLoop := NewBrowserActLoopTool(
+		fte.flowID, nil, nil,
+		fte.cfg.DataDir,
+		fte.cfg.PlaywrightServerURL,
+		fte.scp,
+		cfg.Vision,
+	)
+	if actLoop.IsAvailable() {
+		definitions = append(definitions, registryDefinitions[BrowserActLoopToolName])
+		handlers[BrowserActLoopToolName] = actLoop.Handle
+	}
 	onexDefinitions, onexHandlers := fte.buildONEXToolset()
 	definitions = append(definitions, onexDefinitions...)
 	maps.Copy(handlers, onexHandlers)
@@ -1348,6 +1364,20 @@ func (fte *flowToolsExecutor) GetInstallerExecutor(cfg InstallerExecutorConfig) 
 		ce.handlers[BrowserUploadToolName]     = ibrowser.Handle
 		ce.handlers[BrowserEvaluateToolName]   = ibrowser.Handle
 	}
+
+	actLoop := NewBrowserActLoopTool(
+		fte.flowID,
+		cfg.TaskID,
+		cfg.SubtaskID,
+		fte.cfg.DataDir,
+		fte.cfg.PlaywrightServerURL,
+		fte.scp,
+		cfg.Vision,
+	)
+	if actLoop.IsAvailable() {
+		ce.definitions = append(ce.definitions, registryDefinitions[BrowserActLoopToolName])
+		ce.handlers[BrowserActLoopToolName] = actLoop.Handle
+	}
 	onexDefinitions, onexHandlers := fte.buildONEXToolset()
 	ce.definitions = append(ce.definitions, onexDefinitions...)
 	maps.Copy(ce.handlers, onexHandlers)
@@ -1483,6 +1513,20 @@ func (fte *flowToolsExecutor) GetCoderExecutor(cfg CoderExecutorConfig) (Context
 		ce.handlers[BrowserTypeToolName]       = ibrowser.Handle
 		ce.handlers[BrowserUploadToolName]     = ibrowser.Handle
 		ce.handlers[BrowserEvaluateToolName]   = ibrowser.Handle
+	}
+
+	actLoop := NewBrowserActLoopTool(
+		fte.flowID,
+		cfg.TaskID,
+		cfg.SubtaskID,
+		fte.cfg.DataDir,
+		fte.cfg.PlaywrightServerURL,
+		fte.scp,
+		cfg.Vision,
+	)
+	if actLoop.IsAvailable() {
+		ce.definitions = append(ce.definitions, registryDefinitions[BrowserActLoopToolName])
+		ce.handlers[BrowserActLoopToolName] = actLoop.Handle
 	}
 
 	code := NewCodeTool(
@@ -1633,6 +1677,20 @@ func (fte *flowToolsExecutor) GetPentesterExecutor(cfg PentesterExecutorConfig) 
 		ce.handlers[BrowserTypeToolName]       = ibrowser.Handle
 		ce.handlers[BrowserUploadToolName]     = ibrowser.Handle
 		ce.handlers[BrowserEvaluateToolName]   = ibrowser.Handle
+	}
+
+	actLoop := NewBrowserActLoopTool(
+		fte.flowID,
+		cfg.TaskID,
+		cfg.SubtaskID,
+		fte.cfg.DataDir,
+		fte.cfg.PlaywrightServerURL,
+		fte.scp,
+		cfg.Vision,
+	)
+	if actLoop.IsAvailable() {
+		ce.definitions = append(ce.definitions, registryDefinitions[BrowserActLoopToolName])
+		ce.handlers[BrowserActLoopToolName] = actLoop.Handle
 	}
 
 	memory := NewMemoryTool(

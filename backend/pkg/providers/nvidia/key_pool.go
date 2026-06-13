@@ -163,6 +163,7 @@ func sharedNvidiaPool(cfg *config.Config) (*nvidiaKeyPool, error) {
 			lastDecisions: make(map[ModelClass]RouteDecision),
 			qualifying:    make(map[string]bool),
 			lastQualified: make(map[string]time.Time),
+			unavailable:   make(map[string]struct{}),
 			policy:        RoutingPolicyReliabilityFirst,
 		},
 		rnd: rand.New(rand.NewSource(time.Now().UnixNano())),
@@ -548,6 +549,17 @@ func (p *nvidiaKeyPool) cacheProbeResult(model string, ok bool) {
 
 func (p *nvidiaKeyPool) computeRouteDecisionLocked(class ModelClass, routeCfg routeConfig, now time.Time) RouteDecision {
 	candidates := candidateModelsForClass(class, routeCfg, p.availableChatModelsLocked())
+	// Drop models quarantined this session (404/422/modality mismatch).
+	if len(p.routes.unavailable) > 0 {
+		filtered := candidates[:0:0]
+		for _, c := range candidates {
+			if _, bad := p.routes.unavailable[c]; bad {
+				continue
+			}
+			filtered = append(filtered, c)
+		}
+		candidates = filtered
+	}
 	scored := make([]struct {
 		model  string
 		score  int
@@ -689,8 +701,29 @@ func (p *nvidiaKeyPool) recordModelFailure(model string, err error) {
 		health.timeoutCount++
 	case strings.Contains(lower, "context canceled"):
 		health.timeoutCount++
+	case isModelUnavailableError(lower):
+		// Definitive "this account cannot call this model" — quarantine it for
+		// the whole session so it is never re-selected as a route candidate.
+		if p.routes.unavailable == nil {
+			p.routes.unavailable = make(map[string]struct{})
+		}
+		p.routes.unavailable[model] = struct{}{}
 	}
 	health.cooldownUntil = time.Now().Add(cooldown)
+}
+
+// isModelUnavailableError reports whether a (lowercased) error string indicates
+// the model itself is not usable for this request (as opposed to a transient
+// failure), e.g. HTTP 404, 422, or a modality mismatch on a text/vision call.
+func isModelUnavailableError(lower string) bool {
+	return strings.Contains(lower, "status code: 404") ||
+		strings.Contains(lower, "status code: 422") ||
+		strings.Contains(lower, "not found") ||
+		strings.Contains(lower, "unprocessable") ||
+		strings.Contains(lower, "is not a multimodal model") ||
+		strings.Contains(lower, "does not support") ||
+		strings.Contains(lower, "unknown model") ||
+		strings.Contains(lower, "model_not_found")
 }
 
 func (p *nvidiaKeyPool) startQualification(httpClient *http.Client, models []string) {

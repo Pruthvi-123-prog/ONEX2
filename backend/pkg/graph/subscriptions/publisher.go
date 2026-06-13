@@ -2,6 +2,7 @@ package subscriptions
 
 import (
 	"context"
+	"time"
 
 	"pentagi/pkg/database"
 	"pentagi/pkg/database/converter"
@@ -83,6 +84,22 @@ func (p *flowPublisher) FlowFileDeleted(ctx context.Context, file *model.FlowFil
 
 func (p *flowPublisher) ScreenshotAdded(ctx context.Context, screenshot database.Screenshot) {
 	p.ctrl.screenshotAdded.Publish(ctx, p.flowID, converter.ConvertScreenshot(screenshot))
+}
+
+// BrowserActionAdded publishes a live browser action (emitted by browser_act_loop
+// just before the action executes) to the Live Browser panel for this flow.
+func (p *flowPublisher) BrowserActionAdded(ctx context.Context, actionType string, x, y int, text string) {
+	action := &model.BrowserAction{
+		FlowID:    p.flowID,
+		Type:      actionType,
+		X:         x,
+		Y:         y,
+		Timestamp: time.Now(),
+	}
+	if text != "" {
+		action.Text = &text
+	}
+	p.ctrl.browserActionAdded.Publish(ctx, p.flowID, action)
 }
 
 func (p *flowPublisher) TerminalLogAdded(ctx context.Context, terminalLog database.Termlog) {

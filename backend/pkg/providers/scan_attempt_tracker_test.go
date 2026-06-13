@@ -74,12 +74,8 @@ func TestScanAttemptTrackerIntegrationSequenceBlocksRepeatedFamilies(t *testing.
 	tracker := newScanAttemptTracker()
 
 	portFailure := "terminal_command_failed\nerror_category: invalid_flag\nstdout_stderr:\nflag provided but not defined"
-	for _, command := range []string{
-		"masscan -p1-65535 archive.nptel.ac.in",
-		"masscan --top-ports 100 archive.nptel.ac.in",
-		"masscan -p 80,443 https://archive.nptel.ac.in",
-	} {
-		tracker.afterTerminal(terminalArgs(t, command), portFailure)
+	for i := 0; i < scanFamilyFailureExhaust; i++ {
+		tracker.afterTerminal(terminalArgs(t, "masscan -p 80,443 https://archive.nptel.ac.in"), portFailure)
 	}
 
 	if decision := tracker.beforeTerminal(terminalArgs(t, "nmap -p- archive.nptel.ac.in")); !decision.Block {
@@ -87,12 +83,8 @@ func TestScanAttemptTrackerIntegrationSequenceBlocksRepeatedFamilies(t *testing.
 	}
 
 	nucleiFailure := "terminal_command_failed\nerror_category: missing_template\nstdout_stderr:\nCould not find template 'critical-http-weaknesses.yaml'"
-	for _, command := range []string{
-		"nuclei -u https://archive.nptel.ac.in -t critical-http-weaknesses.yaml",
-		"nuclei -u https://archive.nptel.ac.in -t /root/nuclei-templates/critical-http-weaknesses.yaml",
-		"nuclei -u https://archive.nptel.ac.in -t /usr/share/nuclei-templates/critical-http-weaknesses.yaml",
-	} {
-		tracker.afterTerminal(terminalArgs(t, command), nucleiFailure)
+	for i := 0; i < scanFamilyFailureExhaust; i++ {
+		tracker.afterTerminal(terminalArgs(t, "nuclei -u https://archive.nptel.ac.in -t critical-http-weaknesses.yaml"), nucleiFailure)
 	}
 
 	decision := tracker.beforeTerminal(terminalArgs(t, "nuclei -u https://archive.nptel.ac.in -t another-guessed.yaml"))
@@ -101,6 +93,29 @@ func TestScanAttemptTrackerIntegrationSequenceBlocksRepeatedFamilies(t *testing.
 	}
 	if !strings.Contains(decision.advisory(), "Stop guessing template filenames") {
 		t.Fatalf("expected template guessing recommendation, got:\n%s", decision.advisory())
+	}
+}
+
+func TestScanAttemptTrackerDistinctReconToolsDoNotCollapse(t *testing.T) {
+	// Regression: previously katana + gobuster + ffuf (one failure each) collapsed
+	// into a single "directory_enum" family and exhausted it after 3 total
+	// failures, dead-ending legitimate reconnaissance. Per-tool families + a higher
+	// identical-failure threshold must keep each tool usable.
+	tracker := newScanAttemptTracker()
+	failure := "terminal_command_failed\nerror_category: missing_wordlist\nstdout_stderr:\nwordlist not found"
+
+	tracker.afterTerminal(terminalArgs(t, "katana -u http://target.invalid/ -depth 2"), failure)
+	tracker.afterTerminal(terminalArgs(t, "gobuster dir -u http://target.invalid/ -w /list.txt"), failure)
+	tracker.afterTerminal(terminalArgs(t, "ffuf -u http://target.invalid/FUZZ -w /list.txt"), failure)
+
+	for _, cmd := range []string{
+		"katana -u http://target.invalid/ -jc",
+		"gobuster dir -u http://target.invalid/ -w /usr/share/dirb/wordlists/common.txt",
+		"ffuf -u http://target.invalid/FUZZ -w /usr/share/seclists/raft-small.txt",
+	} {
+		if decision := tracker.beforeTerminal(terminalArgs(t, cmd)); decision.Block {
+			t.Fatalf("distinct recon tool was wrongly blocked: %q (family %q)", cmd, decision.TacticFamily)
+		}
 	}
 }
 
